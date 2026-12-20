@@ -1,0 +1,83 @@
+name: Build 7062 APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/build-7062-web-apk.yml'
+      - 'android-7062-web/**'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Configure Android SDK
+        run: |
+          if [[ ! -f "$ANDROID_HOME/platforms/android-36/android.jar" ||
+                ! -x "$ANDROID_HOME/build-tools/36.0.0/aapt" ]]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
+          fi
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+      - name: Build APK
+        working-directory: android-7062-web
+        run: gradle :app:assembleDebug --no-daemon
+      - name: Verify installable APK
+        working-directory: android-7062-web
+        run: |
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify app/build/outputs/apk/debug/app-debug.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 7062-newtab-1.0
+          path: android-7062-web/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+      - name: Enable emulator hardware acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' |
+            sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Verify touch refresh in Android
+        timeout-minutes: 5
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          script: >-
+            cd android-7062-web &&
+            gradle :app:assembleDebugAndroidTest --no-daemon &&
+            adb install app/build/outputs/apk/debug/app-debug.apk &&
+            adb install -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk &&
+            timeout 90s adb shell am instrument -w -r io.github.ae6820dc.web7062.test/io.github.ae6820dc.web7062.RefreshTestRunner > refresh-test.log &&
+            cat refresh-test.log &&
+            grep -Fx 'INSTRUMENTATION_STATUS_CODE: 0' refresh-test.log &&
+            grep -Fx 'INSTRUMENTATION_CODE: -1' refresh-test.log
+      - name: Verify APK signature and metadata
+        working-directory: android-7062-web
+        run: |
+          apk=app/build/outputs/apk/debug/app-debug.apk
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          "$tools/apksigner" verify "$apk"
+          metadata=$("$tools/aapt" dump badging "$apk")
+          grep -F "package: name='io.github.ae6820dc.web7062' versionCode='1' versionName='1.0'" <<< "$metadata"
+          grep -Fx "application-label:'7062'" <<< "$metadata"
+          grep -Fx "targetSdkVersion:'36'" <<< "$metadata"
+          grep -F "launchable-activity: name='io.github.ae6820dc.web7062.MainActivity'" <<< "$metadata"
+      - name: Publish APK to repository
+        run: |
+          mkdir -p apk
+          cp android-7062-web/app/build/outputs/apk/debug/app-debug.apk apk/7062.apk
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add apk/7062.apk
+          git diff --cached --quiet || (git commit -m 'Publish 7062 APK' && git pull --rebase && git push)
