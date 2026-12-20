@@ -1,0 +1,2068 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:,">
+<title>Számológép</title>
+<style>
+  :root{
+    --bg:#e9f2ec;
+    --card:#ffffff;
+    --card-2:#f2f8f4;
+    --ink:#16301f;
+    --muted:#5b7263;
+    --line:#d3e4d8;
+    --accent:#177a45;
+    --accent-strong:#0f6136;
+    --accent-soft:#dff0e5;
+    --key:#f4f9f5;
+    --key-hover:#e6f2ea;
+    --op:#e2f0e7;
+    --danger:#b3261e;
+    --danger-soft:#fbeae8;
+    --shadow:0 18px 45px rgba(18,64,38,.16), 0 3px 10px rgba(18,64,38,.10);
+    --radius:22px;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0d1711;
+      --card:#16241b;
+      --card-2:#1b2c21;
+      --ink:#e7f3ea;
+      --muted:#9db8a7;
+      --line:#2a4032;
+      --accent:#35b36e;
+      --accent-strong:#57c98a;
+      --accent-soft:#1e3a2a;
+      --key:#1c2f23;
+      --key-hover:#243b2d;
+      --op:#23402f;
+      --danger:#ff9d94;
+      --danger-soft:#3d201d;
+      --shadow:0 18px 45px rgba(0,0,0,.45), 0 3px 10px rgba(0,0,0,.35);
+    }
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0;
+    min-height:100dvh;
+    background:
+      radial-gradient(900px 480px at 85% -10%, var(--accent-soft), transparent 60%),
+      var(--bg);
+    color:var(--ink);
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    padding:20px 16px calc(20px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
+  }
+  main{
+    max-width:920px;
+    margin:0 auto;
+    display:grid;
+    grid-template-columns:minmax(0,540px);
+    gap:20px;
+    align-items:start;
+    justify-content:center;
+  }
+  .calc{
+    background:var(--card);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    box-shadow:var(--shadow);
+    padding:18px;
+  }
+  /* ---------- Kijelző ---------- */
+  .display{
+    background:var(--card-2);
+    border:1px solid var(--line);
+    border-radius:16px;
+    padding:14px 16px 12px;
+    min-height:118px;
+    display:flex;
+    flex-direction:column;
+    justify-content:flex-end;
+    gap:2px;
+  }
+  .display-top{
+    display:flex;
+    align-items:flex-start;
+    gap:10px;
+    min-height:24px;
+  }
+  .badge{
+    font-size:12px;
+    font-weight:700;
+    letter-spacing:.04em;
+    color:var(--accent-strong);
+    background:var(--accent-soft);
+    border-radius:999px;
+    padding:3px 9px;
+    white-space:nowrap;
+    flex:none;
+  }
+  .badge[hidden]{display:none}
+  .expr-line{
+    flex:1;
+    min-width:0;
+    text-align:right;
+    color:var(--muted);
+    font-size:17px;
+    line-height:1.35;
+    min-height:24px;
+    max-height:96px;
+    overflow-y:auto;
+    overflow-x:hidden;
+    word-break:break-all;
+    direction:ltr;
+  }
+  .expr-line.long{text-align:left;font-size:15px}
+  .main-line{
+    text-align:right;
+    font-size:44px;
+    font-weight:650;
+    line-height:1.18;
+    letter-spacing:.01em;
+    word-break:break-all;
+    max-height:46vh;
+    overflow-y:auto;
+    overflow-x:hidden;
+    font-variant-numeric:tabular-nums;
+    padding:2px 0;
+  }
+  .main-line.long{font-size:30px}
+  .main-line.xlong{font-size:22px;text-align:left}
+  .main-line.huge{
+    font-size:17px;
+    font-weight:600;
+    text-align:left;
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+    line-height:1.55;
+  }
+  .preview-line{
+    text-align:right;
+    color:var(--accent-strong);
+    font-size:19px;
+    font-weight:600;
+    line-height:1.4;
+    min-height:26px;
+    max-height:96px;
+    overflow-y:auto;
+    overflow-x:hidden;
+    word-break:break-all;
+    font-variant-numeric:tabular-nums;
+  }
+  .preview-line.long{text-align:left;font-size:15px}
+  .result-meta{
+    text-align:right;
+    color:var(--muted);
+    font-size:13px;
+    font-weight:600;
+    line-height:1.4;
+    min-height:0;
+  }
+  .result-meta:empty{display:none}
+  .error-line{
+    text-align:right;
+    color:var(--danger);
+    font-size:15px;
+    font-weight:600;
+    line-height:1.4;
+    min-height:0;
+  }
+  .error-line:empty{display:none}
+  /* ---------- Beállítások, beillesztés ---------- */
+  .row-settings{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    flex-wrap:wrap;
+    margin:14px 0 4px;
+    font-size:14px;
+    color:var(--muted);
+    font-weight:600;
+  }
+  .row-settings select{
+    font:inherit;
+    font-weight:700;
+    color:var(--ink);
+    background:var(--key);
+    border:1px solid var(--line);
+    border-radius:10px;
+    min-height:40px;
+    padding:4px 8px;
+  }
+  .row-paste{
+    display:flex;
+    gap:8px;
+    margin:8px 0 2px;
+  }
+  .row-paste input{
+    flex:1;
+    min-width:0;
+    font:inherit;
+    font-size:15px;
+    color:var(--ink);
+    background:var(--card-2);
+    border:1px solid var(--line);
+    border-radius:12px;
+    min-height:44px;
+    padding:8px 12px;
+  }
+  .row-paste input::placeholder{color:var(--muted)}
+  .row-paste button{
+    flex:none;
+    font-weight:700;
+    color:var(--accent-strong);
+    background:var(--accent-soft);
+    padding:6px 14px;
+  }
+  select:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+  /* ---------- Gombsorok ---------- */
+  .row-tools{
+    display:flex;
+    gap:8px;
+    margin:10px 0 10px;
+    flex-wrap:wrap;
+  }
+  .row-tools .spacer{flex:1}
+  button{
+    font:inherit;
+    color:var(--ink);
+    background:var(--key);
+    border:1px solid var(--line);
+    border-radius:14px;
+    cursor:pointer;
+    min-height:44px;
+    padding:6px 10px;
+    -webkit-tap-highlight-color:transparent;
+    touch-action:manipulation;
+    user-select:none;
+  }
+  button:hover{background:var(--key-hover)}
+  button:active{transform:translateY(1px)}
+  button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+  .tool{
+    font-size:14px;
+    font-weight:650;
+    min-width:48px;
+    color:var(--muted);
+    background:transparent;
+    border-color:transparent;
+  }
+  .tool:hover{background:var(--key-hover);color:var(--ink)}
+  .tool[aria-pressed="true"]{
+    background:var(--accent-soft);
+    color:var(--accent-strong);
+    border-color:var(--line);
+  }
+  .tool.copy{color:var(--accent-strong);font-weight:700}
+  .grid-sci{
+    display:grid;
+    grid-template-columns:repeat(5,1fr);
+    gap:8px;
+    margin-bottom:8px;
+  }
+  .grid-main{
+    display:grid;
+    grid-template-columns:repeat(4,1fr);
+    gap:8px;
+  }
+  .sci{
+    font-size:16px;
+    font-weight:600;
+    color:var(--muted);
+    background:var(--card-2);
+    min-height:46px;
+    border-radius:12px;
+  }
+  .key{
+    font-size:24px;
+    font-weight:600;
+    min-height:60px;
+    border-radius:16px;
+    font-variant-numeric:tabular-nums;
+  }
+  .key.op{
+    background:var(--op);
+    color:var(--accent-strong);
+    font-weight:700;
+  }
+  .key.clear{
+    background:var(--danger-soft);
+    color:var(--danger);
+    font-weight:700;
+    font-size:20px;
+  }
+  .key.equals{
+    background:var(--accent);
+    border-color:var(--accent);
+    color:#fff;
+    font-weight:750;
+  }
+  .key.equals:hover{background:var(--accent-strong)}
+  @media (prefers-color-scheme: dark){
+    .key.equals{color:#08130c}
+  }
+  .hint{
+    margin:12px 2px 0;
+    color:var(--muted);
+    font-size:13px;
+    line-height:1.45;
+  }
+  footer{
+    max-width:920px;
+    margin:18px auto 0;
+    text-align:center;
+    color:var(--muted);
+    font-size:13px;
+    letter-spacing:.03em;
+  }
+  @media (max-width:760px){
+    body{padding:12px 10px calc(16px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)))}
+    main{grid-template-columns:minmax(0,1fr);gap:14px}
+    .calc{padding:14px}
+    .main-line{font-size:38px}
+    .main-line.long{font-size:27px}
+    .main-line.xlong{font-size:20px}
+    .main-line.huge{font-size:16px}
+    .key{min-height:58px;font-size:23px}
+    .sci{min-height:44px;font-size:15px;padding:6px 4px}
+    .tool{min-width:0;padding:6px 7px;font-size:13px}
+    .row-tools{gap:2px}
+    .hint{display:none}
+  }
+  @media (prefers-reduced-motion:reduce){
+    button:active{transform:none}
+  }
+  .display{position:sticky;top:env(safe-area-inset-top,0px);z-index:10;box-shadow:0 4px 12px rgba(0,0,0,.12);max-height:55dvh;overflow-y:auto;justify-content:flex-start;min-height:0}
+  .display-top,.main-line,.preview-line,.result-meta,.error-line{flex-shrink:0}
+  .main-line{max-height:30dvh}
+  .expr-line,.preview-line{max-height:10dvh}
+  @media(max-height:500px){.display{padding:6px 10px;max-height:50dvh}.main-line{font-size:28px;max-height:23dvh}.preview-line:empty{display:none}}
+</style>
+</head>
+<body>
+<main>
+  <section class="calc" aria-label="Számológép">
+    <div class="display">
+      <div class="display-top">
+        <span class="badge" id="memBadge" hidden>M</span>
+        <span class="badge" id="angleBadge">DEG</span>
+        <div class="expr-line" id="exprLine" aria-hidden="true"></div>
+      </div>
+      <div class="main-line" id="mainLine" role="status" aria-live="polite" aria-label="Kijelző">0</div>
+      <div class="preview-line" id="previewLine" aria-hidden="true"></div>
+      <div class="result-meta" id="resultMeta"></div>
+      <div class="error-line" id="errorLine" role="alert"></div>
+    </div>
+
+    <div class="row-settings">
+      <label for="precisionSelect">Pontosság:</label>
+      <select id="precisionSelect" aria-label="Pontosság értékes számjegyekben">
+        <option value="50">50</option>
+        <option value="100" selected>100</option>
+        <option value="500">500</option>
+        <option value="1000">1000</option>
+        <option value="2000">2000</option>
+        <option value="5000">5000</option>
+      </select>
+      <span>értékes számjegy</span>
+    </div>
+
+    <div class="row-paste">
+      <input type="text" id="pasteInput" autocomplete="off" autocapitalize="off" spellcheck="false"
+             placeholder="Szám vagy kifejezés beillesztése, akár több ezer számjeggyel…"
+             aria-label="Szám vagy kifejezés beillesztése">
+      <button type="button" id="pasteBtn">Számolás</button>
+    </div>
+
+    <div class="row-tools" aria-label="Memória és beállítások">
+      <button type="button" class="tool" data-action="mc" aria-label="Memória törlése">MC</button>
+      <button type="button" class="tool" data-action="mr" aria-label="Memória előhívása">MR</button>
+      <button type="button" class="tool" data-action="mplus" aria-label="Hozzáadás a memóriához">M+</button>
+      <button type="button" class="tool" data-action="mminus" aria-label="Kivonás a memóriából">M−</button>
+      <span class="spacer"></span>
+      <button type="button" class="tool" id="invBtn" data-action="inv" aria-pressed="false" aria-label="Inverz függvények">INV</button>
+      <button type="button" class="tool" id="angleBtn" data-action="angle" aria-label="Szögmérték váltása fok és radián között">DEG</button>
+      <button type="button" class="tool copy" data-action="savehtml">HTML mentés</button>
+      <button type="button" class="tool copy" id="copyBtn" data-action="copy" aria-label="Teljes eredmény másolása">Másolás</button>
+    </div>
+
+    <div class="grid-sci" aria-label="Tudományos függvények">
+      <button type="button" class="sci" data-fn="sin" data-inv-fn="asin" data-label="sin" data-inv-label="sin⁻¹">sin</button>
+      <button type="button" class="sci" data-fn="cos" data-inv-fn="acos" data-label="cos" data-inv-label="cos⁻¹">cos</button>
+      <button type="button" class="sci" data-fn="tan" data-inv-fn="atan" data-label="tan" data-inv-label="tan⁻¹">tan</button>
+      <button type="button" class="sci" data-insert="π" aria-label="Pí">π</button>
+      <button type="button" class="sci" data-insert="e" aria-label="Euler-féle szám">e</button>
+
+      <button type="button" class="sci" data-fn="ln" data-inv-action="expow" data-label="ln" data-inv-label="eˣ">ln</button>
+      <button type="button" class="sci" data-fn="log" data-inv-action="pow10" data-label="log" data-inv-label="10ˣ">log</button>
+      <button type="button" class="sci" data-fn="sqrt" data-inv-action="square" data-label="√" data-inv-label="x²">√</button>
+      <button type="button" class="sci" data-action="square" aria-label="Négyzetre emelés">x²</button>
+      <button type="button" class="sci" data-insert="^" aria-label="Hatványozás">xʸ</button>
+
+      <button type="button" class="sci" data-insert="!" aria-label="Faktoriális">x!</button>
+      <button type="button" class="sci" data-fn="abs" data-label="|x|" aria-label="Abszolút érték">|x|</button>
+      <button type="button" class="sci" data-fn="cbrt" data-label="³√" aria-label="Köbgyök">³√</button>
+      <button type="button" class="sci" data-action="reciprocal" aria-label="Reciprok">1/x</button>
+      <button type="button" class="sci" data-action="backspace" aria-label="Törlés visszafelé">⌫</button>
+    </div>
+
+    <div class="grid-main" aria-label="Számbillentyűk és alapműveletek">
+      <button type="button" class="key clear" data-action="clear" aria-label="Minden törlése">AC</button>
+      <button type="button" class="key op" data-insert="(" aria-label="Nyitó zárójel">(</button>
+      <button type="button" class="key op" data-insert=")" aria-label="Záró zárójel">)</button>
+      <button type="button" class="key op" data-insert="/" aria-label="Osztás">÷</button>
+
+      <button type="button" class="key" data-insert="7">7</button>
+      <button type="button" class="key" data-insert="8">8</button>
+      <button type="button" class="key" data-insert="9">9</button>
+      <button type="button" class="key op" data-insert="*" aria-label="Szorzás">×</button>
+
+      <button type="button" class="key" data-insert="4">4</button>
+      <button type="button" class="key" data-insert="5">5</button>
+      <button type="button" class="key" data-insert="6">6</button>
+      <button type="button" class="key op" data-insert="-" aria-label="Kivonás">−</button>
+
+      <button type="button" class="key" data-insert="1">1</button>
+      <button type="button" class="key" data-insert="2">2</button>
+      <button type="button" class="key" data-insert="3">3</button>
+      <button type="button" class="key op" data-insert="+" aria-label="Összeadás">+</button>
+
+      <button type="button" class="key op" data-action="sign" aria-label="Előjelváltás">±</button>
+      <button type="button" class="key" data-insert="0">0</button>
+      <button type="button" class="key" data-insert="." aria-label="Tizedesvessző">,</button>
+      <button type="button" class="key op" data-insert="%" aria-label="Százalék">%</button>
+
+      <button type="button" class="key equals" data-action="equals" aria-label="Egyenlő" style="grid-column:1 / -1">=</button>
+    </div>
+
+    <p class="hint">Nagy pontosságú számolás: egész számokkal pontosan, osztásnál és függvényeknél a beállított értékes számjegyig. Az eredmény mindig teljes egészében, rövidítés és tudományos jelölés nélkül jelenik meg. Billentyűzettel is használható (számok, + − * / ^ % ( ) !, Enter = egyenlő, Backspace = törlés, Esc = AC, p = π), és több ezer számjegyű szám is beilleszthető.</p>
+  </section>
+
+</main>
+
+<footer>Program ID : 53d16f096f06ace5</footer>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ================================================================
+     Nagy pontosságú aritmetika saját BigInt-alapú decimális
+     számábrázolással. Egy érték:  Val { c, e, ex }
+       érték = c * 10^e     (c: BigInt együttható, e: kitevő)
+       ex = true, ha az érték pontos; false, ha közelítő.
+     Egész összeadás, kivonás, szorzás, egész kitevőjű hatvány és
+     faktoriális pontos. Osztás, gyök, π, e, logaritmus, exponenciális
+     és trigonometrikus függvények a beállított értékes számjegyig
+     számolnak, őrszámjegyekkel (guard digits) dolgozva.
+     ================================================================ */
+
+  var MAX_DIGITS = 100000;   // a teljes kiírás felső határa számjegyben
+  var precision = 100;       // értékes számjegyek száma (választható)
+  function workDigits(){ return precision + 25; }        // belső munkapontosság
+  function fracDigits(){ return workDigits() + 15; }    // fixpontos törtrész
+
+  /* ================= Állapot ================= */
+  var expr = "";              // belső kifejezés: tizedespont, * / ^ jelek, függvénynevek
+  var justEvaluated = false;
+  var lastResult = null;      // utolsó eredmény (Val, véglegesítve)
+  var lastExact = true;
+  var lastExprDisplay = "";
+  var lastClosedExpr = "";
+  var baseApprox = false;     // a kifejezés közelítő értékből folytatódik
+  var memory = null;          // Val vagy null
+  var angleMode = "DEG";
+  var inv = false;
+  var errorMsg = "";
+
+  var exprLine = document.getElementById("exprLine");
+  var mainLine = document.getElementById("mainLine");
+  var previewLine = document.getElementById("previewLine");
+  var resultMeta = document.getElementById("resultMeta");
+  var errorLine = document.getElementById("errorLine");
+  var memBadge = document.getElementById("memBadge");
+  var angleBadge = document.getElementById("angleBadge");
+  var angleBtn = document.getElementById("angleBtn");
+  var invBtn = document.getElementById("invBtn");
+  var copyBtn = document.getElementById("copyBtn");
+  var precisionSelect = document.getElementById("precisionSelect");
+  var pasteInput = document.getElementById("pasteInput");
+
+  function CalcError(message){ this.message = message; }
+  CalcError.prototype = Object.create(Error.prototype);
+  function tooLarge(){ return new CalcError("Az eredmény túl nagy ahhoz, hogy teljes egészében kiírjam (több mint " + MAX_DIGITS.toLocaleString("hu-HU") + " számjegy)"); }
+  function tooSmall(){ return new CalcError("Az eredmény túl kicsi ahhoz, hogy teljes egészében kiírjam (több mint " + MAX_DIGITS.toLocaleString("hu-HU") + " számjegy)"); }
+
+  /* ================= Alap segédfüggvények ================= */
+  var pow10Cache = new Map();
+  function pow10(n){
+    if(n < 0){ throw new Error("pow10 negatív kitevővel"); }
+    var v = pow10Cache.get(n);
+    if(v === undefined){
+      v = 10n ** BigInt(n);
+      if(n <= 200000){ pow10Cache.set(n, v); }
+    }
+    return v;
+  }
+  function absBig(c){ return c < 0n ? -c : c; }
+  function digitsOf(c){
+    if(c === 0n){ return 1; }
+    return absBig(c).toString().length;
+  }
+  function val(c, e, ex){ return {c:c, e:e, ex:!!ex}; }
+  function zeroVal(ex){ return val(0n, 0, ex); }
+
+  function trimVal(v){
+    if(v.c === 0n){ return zeroVal(v.ex); }
+    var s = absBig(v.c).toString();
+    var tz = 0;
+    while(tz < s.length - 1 && s.charAt(s.length - 1 - tz) === "0"){ tz++; }
+    if(tz === 0){ return val(v.c, v.e, v.ex); }
+    return val(v.c / pow10(tz), v.e + tz, v.ex);
+  }
+  // Kerekítés sig értékes számjegyre (fél felfelé), az ex jelölés megadásával
+  function roundSig(v, sig, ex){
+    var t = trimVal(v);
+    if(t.c === 0n){ return zeroVal(ex); }
+    var d = digitsOf(t.c);
+    if(d <= sig){ return val(t.c, t.e, ex); }
+    var drop = d - sig;
+    var divisor = pow10(drop);
+    var q = t.c / divisor;               // nullára csonkít
+    var r = absBig(t.c % divisor);
+    if(r * 2n >= divisor){ q += (t.c < 0n ? -1n : 1n); }
+    return trimVal(val(q, t.e + drop, ex));
+  }
+  function approxVal(c, e){ return roundSig(val(c, e, false), workDigits(), false); }
+  function finalizeVal(v){
+    // A megjelenített eredmény: pontos értéknél minden számjegy,
+    // közelítőnél pontosan a beállított értékes számjegyig kerekítve,
+    // a záró nullákat is kiírva (nincs rövidítés).
+    if(v.ex){ return trimVal(v); }
+    var r = roundSig(v, precision, false);
+    if(r.c === 0n){ return r; }
+    var d = digitsOf(r.c);
+    if(d < precision){
+      r = val(r.c * pow10(precision - d), r.e - (precision - d), false);
+    }
+    return r;
+  }
+  function adjExp(v){ // floor(log10|v|) nullától különböző értékre
+    return digitsOf(v.c) + v.e - 1;
+  }
+  function cmpVal(a, b){
+    var sa = a.c > 0n ? 1 : a.c < 0n ? -1 : 0;
+    var sb = b.c > 0n ? 1 : b.c < 0n ? -1 : 0;
+    if(sa !== sb){ return sa < sb ? -1 : 1; }
+    if(sa === 0){ return 0; }
+    var aa = adjExp(a), ab = adjExp(b);
+    if(aa !== ab){ return (aa < ab ? -1 : 1) * sa; }
+    var minE = Math.min(a.e, b.e);
+    var ca = a.c * pow10(a.e - minE);
+    var cb = b.c * pow10(b.e - minE);
+    if(ca === cb){ return 0; }
+    return ca < cb ? -1 : 1;
+  }
+  function cmpInt(v, n){ return cmpVal(v, val(BigInt(n), 0, true)); }
+  function isIntegerVal(v){
+    var t = trimVal(v);
+    return t.c === 0n || t.e >= 0;
+  }
+  function log10AbsFloat(v){
+    var s = absBig(v.c).toString();
+    var head = s.slice(0, 15);
+    var mant = parseFloat(head) / Math.pow(10, head.length - 1);
+    return adjExp(v) + Math.log10(mant);
+  }
+  function floatApprox(v){
+    if(v.c === 0n){ return 0; }
+    var adj = adjExp(v);
+    if(adj > 308){ return v.c < 0n ? -Infinity : Infinity; }
+    if(adj < -308){ return 0; }
+    var s = absBig(v.c).toString().slice(0, 17);
+    var mant = parseFloat(s) / Math.pow(10, s.length - 1);
+    return (v.c < 0n ? -1 : 1) * mant * Math.pow(10, adj);
+  }
+  function floorToBigInt(v){
+    if(v.e >= 0){
+      if(digitsOf(v.c) + v.e > MAX_DIGITS + 10){ throw tooLarge(); }
+      return v.c * pow10(v.e);
+    }
+    if(-v.e > digitsOf(v.c) + 1){ return v.c < 0n ? -1n : 0n; }
+    var divisor = pow10(-v.e);
+    var q = v.c / divisor;
+    if(v.c < 0n && v.c % divisor !== 0n){ q -= 1n; }
+    return q;
+  }
+  function gcdBig(a, b){
+    a = absBig(a); b = absBig(b);
+    while(b !== 0n){ var t = a % b; a = b; b = t; }
+    return a;
+  }
+  function isqrt(n){
+    if(n < 2n){ return n; }
+    var bitLen = n.toString(2).length;
+    var x = 1n << BigInt((bitLen + 1) >> 1);
+    var y = (x + n / x) >> 1n;
+    while(y < x){ x = y; y = (x + n / x) >> 1n; }
+    return x;
+  }
+  function icbrt(n){
+    if(n < 2n){ return n; }
+    var bitLen = n.toString(2).length;
+    var x = 1n << BigInt(Math.ceil(bitLen / 3));
+    var y = (2n * x + n / (x * x)) / 3n;
+    while(y < x){ x = y; y = (2n * x + n / (x * x)) / 3n; }
+    while((x + 1n) * (x + 1n) * (x + 1n) <= n){ x += 1n; }
+    while(x * x * x > n){ x -= 1n; }
+    return x;
+  }
+
+  /* ================= Alapműveletek ================= */
+  function negVal(v){ return val(-v.c, v.e, v.ex); }
+
+  function addVals(a, b){
+    var ex = a.ex && b.ex;
+    if(a.c === 0n){ return ex ? trimVal(b) : roundSig(b, workDigits(), false); }
+    if(b.c === 0n){ return ex ? trimVal(a) : roundSig(a, workDigits(), false); }
+    if(ex){
+      var minE = Math.min(a.e, b.e);
+      var est = Math.max(digitsOf(a.c) + (a.e - minE), digitsOf(b.c) + (b.e - minE));
+      if(est > MAX_DIGITS + 5){ throw tooLarge(); }
+      var c = a.c * pow10(a.e - minE) + b.c * pow10(b.e - minE);
+      return trimVal(val(c, minE, true));
+    }
+    var W = workDigits();
+    var a2 = roundSig(a, W + 5, false);
+    var b2 = roundSig(b, W + 5, false);
+    if(adjExp(a2) - adjExp(b2) > W + 15){ return roundSig(a2, W, false); }
+    if(adjExp(b2) - adjExp(a2) > W + 15){ return roundSig(b2, W, false); }
+    var mE = Math.min(a2.e, b2.e);
+    var sum = a2.c * pow10(a2.e - mE) + b2.c * pow10(b2.e - mE);
+    return roundSig(val(sum, mE, false), W, false);
+  }
+  function subVals(a, b){ return addVals(a, negVal(b)); }
+
+  function mulVals(a, b){
+    var ex = a.ex && b.ex;
+    if(a.c === 0n || b.c === 0n){ return zeroVal(ex); }
+    if(ex){
+      var ta = trimVal(a), tb = trimVal(b);
+      if(digitsOf(ta.c) + digitsOf(tb.c) > MAX_DIGITS + 5){ throw tooLarge(); }
+      return trimVal(val(ta.c * tb.c, ta.e + tb.e, true));
+    }
+    var W = workDigits();
+    var a2 = roundSig(a, W + 5, false);
+    var b2 = roundSig(b, W + 5, false);
+    return roundSig(val(a2.c * b2.c, a2.e + b2.e, false), W, false);
+  }
+
+  function divVals(a, b){
+    if(b.c === 0n){ throw new CalcError("Nullával nem lehet osztani"); }
+    var ex = a.ex && b.ex;
+    if(a.c === 0n){ return zeroVal(ex); }
+    if(ex){
+      // Pontos osztás, ha a hányados véges tizedes tört
+      var g = gcdBig(a.c, b.c);
+      var num = a.c / g;
+      var den = b.c / g;
+      if(den < 0n){ den = -den; num = -num; }
+      var d = den, c2 = 0, c5 = 0;
+      while(d % 2n === 0n){ d /= 2n; c2++; }
+      while(d % 5n === 0n){ d /= 5n; c5++; }
+      if(d === 1n){
+        var k = Math.max(c2, c5);
+        var coeff = num * (2n ** BigInt(k - c2)) * (5n ** BigInt(k - c5));
+        var e = a.e - b.e - k;
+        var estLen = digitsOf(coeff) + Math.max(e, 0) + Math.max(-(digitsOf(coeff) + e), 0);
+        if(estLen <= MAX_DIGITS){
+          return trimVal(val(coeff, e, true));
+        }
+        // túl hosszú pontos alak: a beállított pontosságig közelítünk
+      }
+    }
+    var W = workDigits();
+    var a2 = roundSig(a, W + 10, false);
+    var b2 = roundSig(b, W + 10, false);
+    var shift = (W + 2) - (digitsOf(a2.c) - digitsOf(b2.c));
+    var q, qe;
+    if(shift >= 0){
+      q = (a2.c * pow10(shift)) / b2.c;
+      qe = a2.e - b2.e - shift;
+    } else {
+      q = a2.c / (b2.c * pow10(-shift));
+      qe = a2.e - b2.e - shift;
+    }
+    return roundSig(val(q, qe, false), W, false);
+  }
+
+  /* ================= Fixpontos segédfüggvények =================
+     A transzcendens függvények fixpontos BigInt-aritmetikával
+     számolnak: az érték = fix / 10^F, ahol F a törtrész
+     számjegyeinek száma (munkapontosság + őrszámjegyek). */
+  function decimalToFixed(v, F){
+    var shift = F + v.e;
+    if(shift >= 0){
+      if(digitsOf(v.c) + shift > F + MAX_DIGITS){ throw tooLarge(); }
+      return v.c * pow10(shift);
+    }
+    if(-shift > digitsOf(v.c) + F + 10){ return 0n; }
+    return v.c / pow10(-shift);
+  }
+  function fixedToVal(fixed, F){
+    return roundSig(val(fixed, -F, false), workDigits(), false);
+  }
+  function mulFixed(a, b, scale){ return (a * b) / scale; }
+  function divFixed(a, b, scale){ return (a * scale) / b; }
+  function sqrtFixed(a, scale){ return isqrt(a * scale); }
+
+  var piCache = new Map(), eCache = new Map(), ln10Cache = new Map();
+  function arctanInvFixed(x, F){
+    // arctan(1/x) Taylor-sorral, fixpontosan
+    var scale = pow10(F);
+    var xBig = BigInt(x);
+    var x2 = xBig * xBig;
+    var term = scale / xBig;
+    var sum = term;
+    var k = 1;
+    while(term > 0n){
+      term /= x2;
+      if(term === 0n){ break; }
+      var add = term / BigInt(2 * k + 1);
+      if(add === 0n && term < BigInt(2 * k + 1)){ break; }
+      sum += (k % 2 === 1) ? -add : add;
+      k++;
+    }
+    return sum;
+  }
+  function piFixed(F){
+    var v = piCache.get(F);
+    if(v === undefined){
+      // Machin-képlet: π = 16·arctan(1/5) − 4·arctan(1/239)
+      v = 16n * arctanInvFixed(5, F) - 4n * arctanInvFixed(239, F);
+      piCache.set(F, v);
+    }
+    return v;
+  }
+  function eFixed(F){
+    var v = eCache.get(F);
+    if(v === undefined){
+      var scale = pow10(F);
+      var term = scale;
+      var sum = scale;
+      var n = 1;
+      while(term > 0n){
+        term /= BigInt(n);
+        if(term === 0n){ break; }
+        sum += term;
+        n++;
+      }
+      v = sum;
+      eCache.set(F, v);
+    }
+    return v;
+  }
+  function lnMantissaFixed(mFixed, F){
+    // ln(m), ahol 1 <= m < 10, fixpontosan.
+    // Tízszeri gyökvonás után az atanh-sor gyorsan konvergál.
+    var scale = pow10(F);
+    var m = mFixed;
+    var i;
+    for(i = 0; i < 10; i++){ m = sqrtFixed(m, scale); }
+    var t = divFixed(m - scale, m + scale, scale);
+    var t2 = mulFixed(t, t, scale);
+    var term = t;
+    var sum = t;
+    var k = 1;
+    while(term > 0n){
+      term = mulFixed(term, t2, scale);
+      if(term === 0n){ break; }
+      var add = term / BigInt(2 * k + 1);
+      if(add === 0n){ break; }
+      sum += add;
+      k++;
+    }
+    // ln(m) = 2^10 · 2 · atanh(t)
+    return 2048n * sum;
+  }
+  function ln10Fixed(F){
+    var v = ln10Cache.get(F);
+    if(v === undefined){
+      var scale = pow10(F);
+      // ln(10) = 3·ln(2) + ln(1,25)
+      v = 3n * lnMantissaFixed(2n * scale, F) +
+          lnMantissaFixed((5n * scale) / 4n, F);
+      ln10Cache.set(F, v);
+    }
+    return v;
+  }
+  function piVal(){ var F = fracDigits(); return fixedToVal(piFixed(F), F); }
+  function eVal(){ var F = fracDigits(); return fixedToVal(eFixed(F), F); }
+
+  /* ================= Logaritmus, exponenciális ================= */
+  function lnFixedOf(x, F){
+    // ln(x) fixpontosan, x > 0
+    var scale = pow10(F);
+    var k = adjExp(x);                       // x = m · 10^k, 1 <= m < 10
+    var shift = F - (digitsOf(x.c) - 1);
+    var mFixed = shift >= 0 ? x.c * pow10(shift) : x.c / pow10(-shift);
+    if(mFixed < scale){ mFixed = scale; }    // kerekítési védelem
+    return lnMantissaFixed(mFixed, F) + BigInt(k) * ln10Fixed(F);
+  }
+  function lnVal(x){
+    if(x.c <= 0n){ throw new CalcError("A logaritmus argumentuma csak pozitív lehet"); }
+    if(cmpInt(x, 1) === 0){ return zeroVal(x.ex); }
+    var F = fracDigits();
+    return fixedToVal(lnFixedOf(x, F), F);
+  }
+  function logVal(x){
+    if(x.c <= 0n){ throw new CalcError("A logaritmus argumentuma csak pozitív lehet"); }
+    if(cmpInt(x, 1) === 0){ return zeroVal(x.ex); }
+    var t = trimVal(x);
+    if(t.c === 1n){ return val(BigInt(adjExp(x)), 0, x.ex); }  // 10 hatványa: pontos
+    var F = fracDigits();
+    var scale = pow10(F);
+    return fixedToVal(divFixed(lnFixedOf(x, F), ln10Fixed(F), scale), F);
+  }
+  function expTaylorFixed(argFixed, F){
+    // e^arg, 0 <= arg <= ln(10), fixpontosan
+    var scale = pow10(F);
+    var term = scale;
+    var sum = scale;
+    var n = 1;
+    while(term > 0n){
+      term = mulFixed(term, argFixed, scale) / BigInt(n);
+      if(term === 0n){ break; }
+      sum += term;
+      n++;
+    }
+    return sum;
+  }
+  function expVal(x){
+    if(x.c === 0n){ return val(1n, 0, x.ex); }
+    if(cmpInt(x, 240000) > 0){ throw tooLarge(); }
+    if(cmpInt(x, -240000) < 0){ throw tooSmall(); }
+    var F = fracDigits();
+    var scale = pow10(F);
+    var ln10v = fixedToVal(ln10Fixed(F), F);
+    var y = divVals(x, ln10v);                       // y = x / ln(10)
+    var m = floorToBigInt(y);                        // egész rész
+    if(m > BigInt(MAX_DIGITS)){ throw tooLarge(); }
+    if(m < BigInt(-MAX_DIGITS)){ throw tooSmall(); }
+    var f = subVals(y, val(m, 0, true));             // törtrész [0,1)
+    if(f.c < 0n){ f = zeroVal(false); }
+    if(cmpInt(f, 1) >= 0){ m += 1n; f = subVals(f, val(1n, 0, true)); }
+    var argFixed = mulFixed(decimalToFixed(f, F), ln10Fixed(F), scale);
+    var expFixed = expTaylorFixed(argFixed, F);      // [1, 10)
+    return roundSig(val(expFixed, Number(m) - F, false), workDigits(), false);
+  }
+
+  /* ================= Gyökök ================= */
+  function sqrtVal(x){
+    if(x.c < 0n){ throw new CalcError("Negatív számból nem vonható valós négyzetgyök"); }
+    if(x.c === 0n){ return zeroVal(x.ex); }
+    var t = trimVal(x);
+    var c = t.c, e = t.e;
+    if(e % 2 !== 0){ c *= 10n; e -= 1; }
+    var root = isqrt(c);
+    if(root * root === c){
+      return val(root, e / 2, x.ex);                 // teljes négyzet
+    }
+    var W = workDigits();
+    var d = digitsOf(t.c);
+    var s = 2 * W - d;
+    if(((s + t.e) % 2 + 2) % 2 !== 0){ s += 1; }
+    var scaled = s >= 0 ? t.c * pow10(s) : t.c / pow10(-s);
+    var r = isqrt(scaled);
+    return roundSig(val(r, (t.e - s) / 2, false), W, false);
+  }
+  function cbrtVal(x){
+    if(x.c === 0n){ return zeroVal(x.ex); }
+    var sign = x.c < 0n ? -1n : 1n;
+    var t = trimVal(val(absBig(x.c), x.e, x.ex));
+    var c = t.c, e = t.e;
+    var rem = ((e % 3) + 3) % 3;
+    if(rem !== 0){ c *= pow10(3 - rem); e -= (3 - rem); }
+    var root = icbrt(c);
+    if(root * root * root === c){
+      return val(sign * root, e / 3, x.ex);          // teljes köb
+    }
+    var W = workDigits();
+    var d = digitsOf(t.c);
+    var s = 3 * W - d;
+    while(((s + t.e) % 3 + 3) % 3 !== 0){ s += 1; }
+    var scaled = s >= 0 ? t.c * pow10(s) : t.c / pow10(-s);
+    var r = icbrt(scaled);
+    return roundSig(val(sign * r, (t.e - s) / 3, false), W, false);
+  }
+
+  /* ================= Hatványozás, faktoriális ================= */
+  function powVals(a, b){
+    if(b.c === 0n){ return val(1n, 0, a.ex && b.ex); }
+    if(a.c === 0n){
+      if(b.c > 0n){ return zeroVal(a.ex && b.ex); }
+      throw new CalcError("Nulla negatív hatványa nincs értelmezve");
+    }
+    if(cmpInt(a, 1) === 0){ return val(1n, 0, a.ex); }
+    if(isIntegerVal(b)){
+      var bt = trimVal(b);
+      var nDigits = digitsOf(bt.c) + Math.max(bt.e, 0);
+      if(nDigits > 7){
+        // óriási kitevő: csak az 1 abszolút értékű alap nem robban fel
+        if(cmpVal(val(absBig(a.c), a.e, true), val(1n, 0, true)) === 0){
+          var oddHuge = bt.e === 0 && (bt.c % 2n !== 0n);
+          return val(a.c < 0n && oddHuge ? -1n : 1n, 0, a.ex && b.ex);
+        }
+        var grows = (cmpVal(val(absBig(a.c), a.e, true), val(1n, 0, true)) > 0) === (b.c > 0n);
+        throw grows ? tooLarge() : tooSmall();
+      }
+      var n = Number(floorToBigInt(bt));
+      var estLog10 = n * log10AbsFloat(a);
+      if(estLog10 > MAX_DIGITS){ throw tooLarge(); }
+      if(estLog10 < -MAX_DIGITS){ throw tooSmall(); }
+      if(n >= 0){
+        var ta = trimVal(a);
+        if(a.ex && b.ex && digitsOf(ta.c) * Math.max(n, 1) <= MAX_DIGITS + 1000){
+          return trimVal(val(ta.c ** BigInt(n), ta.e * n, true));
+        }
+        if(a.c < 0n){
+          var pos = powVals(val(-a.c, a.e, a.ex), b);
+          return n % 2 === 0 ? pos : negVal(pos);
+        }
+        return expVal(mulVals(b, lnVal(a)));
+      }
+      var p = powVals(a, val(-bt.c, bt.e, b.ex));
+      return divVals(val(1n, 0, true), p);
+    }
+    // nem egész kitevő
+    if(a.c < 0n){
+      throw new CalcError("Negatív szám nem egész kitevőjű hatványa valós számként nincs értelmezve");
+    }
+    if(adjExp(b) > 7 && cmpInt(a, 1) !== 0){
+      var grows2 = (log10AbsFloat(a) > 0) === (b.c > 0n);
+      throw grows2 ? tooLarge() : tooSmall();
+    }
+    var est = floatApprox(b) * log10AbsFloat(a);
+    if(est > MAX_DIGITS){ throw tooLarge(); }
+    if(est < -MAX_DIGITS){ throw tooSmall(); }
+    return expVal(mulVals(b, lnVal(a)));
+  }
+
+  function factorialDigitsEst(n){
+    if(n < 2){ return 1; }
+    return Math.floor(n * (Math.log10(n) - Math.log10(Math.E)) +
+                      0.5 * Math.log10(2 * Math.PI * n)) + 1;
+  }
+  function factorialVal(x){
+    if(isIntegerVal(x)){
+      if(x.c < 0n){
+        throw new CalcError("Negatív egész szám faktoriálisa nincs értelmezve");
+      }
+      var xt = trimVal(x);
+      if(digitsOf(xt.c) + Math.max(xt.e, 0) > 6){ throw tooLarge(); }
+      var n = Number(floorToBigInt(xt));
+      if(factorialDigitsEst(n) > MAX_DIGITS){ throw tooLarge(); }
+      var r = 1n;
+      for(var i = 2; i <= n; i++){ r *= BigInt(i); }
+      return val(r, 0, x.ex);
+    }
+    // fél-egész érték: (n+1/2)! = (2n+1)!! / 2^(n+1) · √π
+    var twice = mulVals(x, val(2n, 0, true));
+    if(isIntegerVal(twice) && trimVal(twice).e === 0 && trimVal(twice).c % 2n !== 0n){
+      var shift = 0;
+      var y = x;
+      while(cmpVal(y, val(-5n, -1, true)) < 0){
+        y = addVals(y, val(1n, 0, true));
+        shift++;
+        if(shift > 10000){ throw tooLarge(); }
+      }
+      var nn = Math.floor(floatApprox(y));           // y = nn + 0,5
+      if(factorialDigitsEst(nn + 1) > MAX_DIGITS){ throw tooLarge(); }
+      var dbl = 1n;
+      for(var j = 1; j <= 2 * nn + 1; j += 2){ dbl *= BigInt(j); }
+      var factor = divVals(val(dbl, 0, true), val(2n ** BigInt(nn + 1), 0, true));
+      var result = mulVals(factor, sqrtVal(piVal()));
+      // visszafelé a rekurzióval: (t-1)! = t! / t
+      var t = y;
+      for(var s2 = 0; s2 < shift; s2++){
+        result = divVals(result, t);
+        t = subVals(t, val(1n, 0, true));
+      }
+      return result;
+    }
+    throw new CalcError("A faktoriális csak egész és fél-egész számokra számolható");
+  }
+
+  /* ================= Trigonometria ================= */
+  function sinSeriesFixed(r, F){
+    var scale = pow10(F);
+    var r2 = mulFixed(r, r, scale);
+    var term = r;
+    var sum = r;
+    var n = 1;
+    while(term > 0n){
+      term = mulFixed(term, r2, scale) / BigInt((2 * n) * (2 * n + 1));
+      if(term === 0n){ break; }
+      sum += (n % 2 === 1) ? -term : term;
+      n++;
+    }
+    return sum;
+  }
+  function cosSeriesFixed(r, F){
+    var scale = pow10(F);
+    var r2 = mulFixed(r, r, scale);
+    var term = scale;
+    var sum = scale;
+    var n = 1;
+    while(term > 0n){
+      term = mulFixed(term, r2, scale) / BigInt((2 * n - 1) * (2 * n));
+      if(term === 0n){ break; }
+      sum += (n % 2 === 1) ? -term : term;
+      n++;
+    }
+    return sum;
+  }
+  function mod360Val(x){
+    var r;
+    if(x.e >= 0){
+      var m = ((x.c % 360n) + 360n) % 360n;
+      var p = 1n, base = 10n % 360n, exp = x.e;
+      while(exp > 0){
+        if(exp % 2 === 1){ p = (p * base) % 360n; }
+        base = (base * base) % 360n;
+        exp = Math.floor(exp / 2);
+      }
+      r = val((m * p) % 360n, 0, x.ex);
+    } else if(-x.e > 200000){
+      r = val(x.c, x.e, x.ex);
+      if(r.c < 0n){ r = addVals(r, val(360n, 0, true)); r.ex = x.ex; }
+    } else {
+      var modulus = 360n * pow10(-x.e);
+      var mm = ((x.c % modulus) + modulus) % modulus;
+      r = val(mm, x.e, x.ex);
+    }
+    return trimVal(r);
+  }
+  function specialTrigDeg(name, deg, ex){
+    // deg többszöröse 30-nak vagy 45-nek; pontos értékek, ahol vannak
+    var q = Math.floor(deg / 90) % 4;
+    var r = deg % 90;
+    var sinSign = (q === 0 || q === 1) ? 1 : -1;
+    var cosSign = (q === 0 || q === 3) ? 1 : -1;
+    function sinOf(angle){
+      if(angle === 0){ return zeroVal(ex); }
+      if(angle === 30){ return val(5n, -1, ex); }
+      if(angle === 45){ return divVals(sqrtVal(val(2n, 0, true)), val(2n, 0, true)); }
+      if(angle === 60){ return divVals(sqrtVal(val(3n, 0, true)), val(2n, 0, true)); }
+      return val(1n, 0, ex); // 90
+    }
+    var sv = sinOf(q % 2 === 0 ? r : 90 - r);
+    var cv = sinOf(q % 2 === 0 ? 90 - r : r);
+    if(sinSign < 0){ sv = negVal(sv); }
+    if(cosSign < 0){ cv = negVal(cv); }
+    if(name === "sin"){ return sv; }
+    if(name === "cos"){ return cv; }
+    if(cv.c === 0n){ throw new CalcError("A tangens ezen a helyen nincs értelmezve"); }
+    if(r === 0){ return zeroVal(ex); }
+    if(r === 45){ return val(BigInt(sinSign * cosSign), 0, ex); }
+    return divVals(sv, cv);
+  }
+  function trigDegVal(name, x){
+    var r = mod360Val(x);
+    if(isIntegerVal(r)){
+      var deg = Number(floorToBigInt(r));
+      if(deg % 30 === 0 || deg % 45 === 0){
+        return specialTrigDeg(name, deg, x.ex);
+      }
+    }
+    var q = 0;
+    var a = r;
+    while(cmpInt(a, 90) >= 0){ a = subVals(a, val(90n, 0, true)); q++; }
+    var sinSign = (q === 0 || q === 1) ? 1n : -1n;
+    var cosSign = (q === 0 || q === 3) ? 1n : -1n;
+    var F = fracDigits();
+    var scale = pow10(F);
+    var useComplement = cmpInt(a, 45) > 0;
+    var ang = useComplement ? subVals(val(90n, 0, true), a) : a;
+    var radFixed = mulFixed(decimalToFixed(ang, F), piFixed(F), scale) / 180n;
+    var sFixed = sinSeriesFixed(radFixed, F);
+    var cFixed = cosSeriesFixed(radFixed, F);
+    var sinA = useComplement ? cFixed : sFixed;
+    var cosA = useComplement ? sFixed : cFixed;
+    var sinV = sinSign * (q % 2 === 1 ? cosA : sinA);
+    var cosV = cosSign * (q % 2 === 1 ? sinA : cosA);
+    if(name === "sin"){ return fixedToVal(sinV, F); }
+    if(name === "cos"){ return fixedToVal(cosV, F); }
+    if(cosV === 0n){ throw new CalcError("A tangens ezen a helyen nincs értelmezve"); }
+    return fixedToVal(divFixed(sinV, cosV, scale), F);
+  }
+  function trigRadVal(name, x){
+    if(x.c === 0n){
+      if(name === "cos"){ return val(1n, 0, x.ex); }
+      return zeroVal(x.ex);
+    }
+    var intDigits = Math.max(0, adjExp(x) + 1);
+    if(intDigits > 20000){
+      throw new CalcError("Az argumentum túl nagy a pontos szögredukcióhoz");
+    }
+    var F = fracDigits();
+    var Fred = F + intDigits + 5;
+    var piRed = piFixed(Fred);
+    var twoPi = 2n * piRed;
+    var xFixed = decimalToFixed(x, Fred);
+    var qq = xFixed / twoPi;
+    var rRed = xFixed - qq * twoPi;
+    if(rRed < 0n){ rRed += twoPi; }
+    var r = rRed / pow10(Fred - F);                  // [0, 2π) F törtszámjeggyel
+    var scale = pow10(F);
+    var pi = piFixed(F);
+    var halfPi = pi / 2n;
+    var q = 0;
+    var a = r;
+    while(a >= halfPi && q < 3){ a -= halfPi; q++; }
+    if(a >= halfPi){ a -= halfPi; q = 0; }           // kerekítési védelem
+    var sinSign = (q === 0 || q === 1) ? 1n : -1n;
+    var cosSign = (q === 0 || q === 3) ? 1n : -1n;
+    var quarterPi = pi / 4n;
+    var useComplement = a > quarterPi;
+    var ang = useComplement ? halfPi - a : a;
+    var sFixed = sinSeriesFixed(ang, F);
+    var cFixed = cosSeriesFixed(ang, F);
+    var sinA = useComplement ? cFixed : sFixed;
+    var cosA = useComplement ? sFixed : cFixed;
+    var sinV = sinSign * (q % 2 === 1 ? cosA : sinA);
+    var cosV = cosSign * (q % 2 === 1 ? sinA : cosA);
+    if(name === "sin"){ return fixedToVal(sinV, F); }
+    if(name === "cos"){ return fixedToVal(cosV, F); }
+    if(cosV === 0n){ throw new CalcError("A tangens ezen a helyen nincs értelmezve"); }
+    return fixedToVal(divFixed(sinV, cosV, scale), F);
+  }
+  function trigVal(name, x){
+    return angleMode === "DEG" ? trigDegVal(name, x) : trigRadVal(name, x);
+  }
+  function atanFixed(t, F){
+    // atan(t), t >= 0 fixpontosan; fél-szög redukció + Taylor-sor
+    var scale = pow10(F);
+    var count = 0;
+    while(t > scale / 100n && count < 40){
+      var denom = scale + sqrtFixed(scale + mulFixed(t, t, scale), scale);
+      t = divFixed(t, denom, scale);
+      count++;
+    }
+    var t2 = mulFixed(t, t, scale);
+    var term = t;
+    var sum = t;
+    var k = 1;
+    while(term > 0n){
+      term = mulFixed(term, t2, scale);
+      if(term === 0n){ break; }
+      var add = term / BigInt(2 * k + 1);
+      if(add === 0n){ break; }
+      sum += (k % 2 === 1) ? -add : add;
+      k++;
+    }
+    return sum * (2n ** BigInt(count));
+  }
+  function atanRadFixed(x, F){
+    var scale = pow10(F);
+    var sign = x.c < 0n ? -1n : 1n;
+    var ax = val(absBig(x.c), x.e, x.ex);
+    var result;
+    if(cmpInt(ax, 1) > 0){
+      var invVal = divVals(val(1n, 0, true), ax);
+      result = piFixed(F) / 2n - atanFixed(decimalToFixed(invVal, F), F);
+    } else {
+      result = atanFixed(decimalToFixed(ax, F), F);
+    }
+    return sign * result;
+  }
+  function radFixedToAngleVal(radFixed, F){
+    if(angleMode === "RAD"){ return fixedToVal(radFixed, F); }
+    var scale = pow10(F);
+    var degFixed = (radFixed * 180n * scale) / piFixed(F);
+    return fixedToVal(degFixed, F);
+  }
+  function inverseTrigVal(name, x){
+    var F = fracDigits();
+    var scale = pow10(F);
+    if(name === "atan"){
+      if(x.c === 0n){ return zeroVal(x.ex); }
+      if(angleMode === "DEG" && cmpInt(x, 1) === 0){ return val(45n, 0, x.ex); }
+      if(angleMode === "DEG" && cmpInt(x, -1) === 0){ return val(-45n, 0, x.ex); }
+      return radFixedToAngleVal(atanRadFixed(x, F), F);
+    }
+    if(cmpInt(x, -1) < 0 || cmpInt(x, 1) > 0){
+      throw new CalcError("Az arc" + name.slice(1) + " argumentuma −1 és 1 között lehet");
+    }
+    if(name === "asin"){
+      if(x.c === 0n){ return zeroVal(x.ex); }
+      if(angleMode === "DEG"){
+        if(cmpInt(x, 1) === 0){ return val(90n, 0, x.ex); }
+        if(cmpInt(x, -1) === 0){ return val(-90n, 0, x.ex); }
+        if(cmpVal(x, val(5n, -1, true)) === 0){ return val(30n, 0, x.ex); }
+        if(cmpVal(x, val(-5n, -1, true)) === 0){ return val(-30n, 0, x.ex); }
+      }
+      if(cmpInt(x, 1) === 0){ return fixedToVal(piFixed(F) / 2n, F); }
+      if(cmpInt(x, -1) === 0){ return fixedToVal(-piFixed(F) / 2n, F); }
+      var xFixed = decimalToFixed(x, F);
+      var denom = sqrtFixed(scale - mulFixed(xFixed, xFixed, scale), scale);
+      var ratio = divFixed(xFixed, denom, scale);
+      var sign = ratio < 0n ? -1n : 1n;
+      var aRatio = absBig(ratio);
+      var rad;
+      if(aRatio > scale){
+        rad = piFixed(F) / 2n - atanFixed(divFixed(scale, aRatio, scale), F);
+      } else {
+        rad = atanFixed(aRatio, F);
+      }
+      return radFixedToAngleVal(sign * rad, F);
+    }
+    // acos
+    if(cmpInt(x, 1) === 0){ return zeroVal(x.ex); }
+    if(angleMode === "DEG"){
+      if(cmpInt(x, -1) === 0){ return val(180n, 0, x.ex); }
+      if(x.c === 0n){ return val(90n, 0, x.ex); }
+      if(cmpVal(x, val(5n, -1, true)) === 0){ return val(60n, 0, x.ex); }
+    }
+    var asinRad = (function(){
+      if(x.c === 0n){ return 0n; }
+      if(cmpInt(x, -1) === 0){ return -piFixed(F) / 2n; }
+      var xf = decimalToFixed(x, F);
+      var dn = sqrtFixed(scale - mulFixed(xf, xf, scale), scale);
+      var rt = divFixed(xf, dn, scale);
+      var sg = rt < 0n ? -1n : 1n;
+      var ar = absBig(rt);
+      var rd = ar > scale
+        ? piFixed(F) / 2n - atanFixed(divFixed(scale, ar, scale), F)
+        : atanFixed(ar, F);
+      return sg * rd;
+    })();
+    return radFixedToAngleVal(piFixed(F) / 2n - asinRad, F);
+  }
+
+  function applyFunction(name, arg){
+    switch(name){
+      case "sin": case "cos": case "tan": return trigVal(name, arg);
+      case "asin": case "acos": case "atan": return inverseTrigVal(name, arg);
+      case "ln": return lnVal(arg);
+      case "log": return logVal(arg);
+      case "sqrt": return sqrtVal(arg);
+      case "cbrt": return cbrtVal(arg);
+      case "abs": return val(absBig(arg.c), arg.e, arg.ex);
+      case "exp": return expVal(arg);
+      default: throw new CalcError("Ismeretlen függvény: " + name);
+    }
+  }
+
+  /* ================= Kifejezés-kiértékelő (eval nélkül) ================= */
+  var FUNCTIONS = {
+    sin:1, cos:1, tan:1, asin:1, acos:1, atan:1,
+    ln:1, log:1, sqrt:1, cbrt:1, abs:1, exp:1
+  };
+
+  function parseLiteral(text){
+    var expPart = 0;
+    var mant = text;
+    var ePos = text.indexOf("e");
+    if(ePos !== -1){
+      mant = text.slice(0, ePos);
+      var expText = text.slice(ePos + 1);
+      if(expText.replace(/^[+-]/, "").length > 12){
+        throw new CalcError("A szám kitevője túl nagy");
+      }
+      expPart = parseInt(expText, 10);
+    }
+    var dot = mant.indexOf(".");
+    var fracLen = 0;
+    var digits = mant;
+    if(dot !== -1){
+      fracLen = mant.length - dot - 1;
+      digits = mant.slice(0, dot) + mant.slice(dot + 1);
+    }
+    digits = digits.replace(/^0+(?=\d)/, "");
+    return trimVal(val(BigInt(digits === "" ? "0" : digits), expPart - fracLen, true));
+  }
+
+  function tokenize(s){
+    var tokens = [];
+    var i = 0;
+    while(i < s.length){
+      var ch = s.charAt(i);
+      if(ch === " " || ch === "\t"){ i++; continue; }
+      if(/[0-9]/.test(ch) || (ch === "." && /[0-9]/.test(s.charAt(i + 1)))){
+        var m = /^[0-9]*\.?[0-9]+(?:e[+-]?[0-9]+)?/.exec(s.slice(i));
+        tokens.push({t:"num", v:parseLiteral(m[0])});
+        i += m[0].length;
+        continue;
+      }
+      if(ch === "π"){ tokens.push({t:"const", v:"pi"}); i++; continue; }
+      if(/[a-z]/.test(ch)){
+        var name = /^[a-z]+/.exec(s.slice(i))[0];
+        if(name === "pi"){ tokens.push({t:"const", v:"pi"}); }
+        else if(name === "e"){ tokens.push({t:"const", v:"e"}); }
+        else if(FUNCTIONS[name]){ tokens.push({t:"func", v:name}); }
+        else { throw new CalcError("Ismeretlen jel: " + name); }
+        i += name.length;
+        continue;
+      }
+      if("+-*/^%!()".indexOf(ch) !== -1){ tokens.push({t:ch}); i++; continue; }
+      throw new CalcError("Érvénytelen karakter: " + ch);
+    }
+    return tokens;
+  }
+
+  function evaluateExpression(s){
+    if(!s || !s.trim()){ throw new CalcError("Üres kifejezés"); }
+    var tokens = tokenize(s);
+    var pos = 0;
+    function peek(){ return pos < tokens.length ? tokens[pos] : null; }
+    function next(){ return tokens[pos++]; }
+    function expect(t){
+      var tok = next();
+      if(!tok || tok.t !== t){ throw new CalcError("Hibás kifejezés: hiányzó „" + t + "”"); }
+    }
+    function parseExpression(){
+      var v = parseTerm();
+      var tok;
+      while((tok = peek()) && (tok.t === "+" || tok.t === "-")){
+        next();
+        var rhs = parseTerm();
+        v = tok.t === "+" ? addVals(v, rhs) : subVals(v, rhs);
+      }
+      return v;
+    }
+    function parseTerm(){
+      var v = parseUnary();
+      var tok;
+      while((tok = peek())){
+        if(tok.t === "*" || tok.t === "/"){
+          next();
+          var rhs = parseUnary();
+          v = tok.t === "*" ? mulVals(v, rhs) : divVals(v, rhs);
+        } else if(tok.t === "num" || tok.t === "const" || tok.t === "func" || tok.t === "("){
+          v = mulVals(v, parseUnary());   // implicit szorzás: 2π, 3(4+5), 2sin(30)
+        } else {
+          break;
+        }
+      }
+      return v;
+    }
+    function parseUnary(){
+      var tok = peek();
+      if(tok && tok.t === "+"){ next(); return parseUnary(); }
+      if(tok && tok.t === "-"){ next(); return negVal(parseUnary()); }
+      return parsePower();
+    }
+    function parsePower(){
+      var base = parsePostfix();
+      var tok = peek();
+      if(tok && tok.t === "^"){
+        next();
+        var exponent = parseUnary();      // jobbra asszociatív
+        return powVals(base, exponent);
+      }
+      return base;
+    }
+    function parsePostfix(){
+      var v = parsePrimary();
+      var tok;
+      while((tok = peek()) && (tok.t === "!" || tok.t === "%")){
+        next();
+        if(tok.t === "!"){ v = factorialVal(v); }
+        else { v = val(v.c, v.e - 2, v.ex); }
+      }
+      return v;
+    }
+    function parsePrimary(){
+      var tok = next();
+      if(!tok){ throw new CalcError("Hiányos kifejezés"); }
+      if(tok.t === "num"){ return tok.v; }
+      if(tok.t === "const"){ return tok.v === "pi" ? piVal() : eVal(); }
+      if(tok.t === "("){
+        var v = parseExpression();
+        expect(")");
+        return v;
+      }
+      if(tok.t === "func"){
+        expect("(");
+        var arg = parseExpression();
+        expect(")");
+        return applyFunction(tok.v, arg);
+      }
+      throw new CalcError("Hibás kifejezés");
+    }
+    var result = parseExpression();
+    if(pos < tokens.length){ throw new CalcError("Hibás kifejezés"); }
+    if(result.c !== 0n){
+      var adj = adjExp(result);
+      if(adj >= MAX_DIGITS){ throw tooLarge(); }
+      if(adj < -MAX_DIGITS){ throw tooSmall(); }
+    }
+    return result;
+  }
+
+  function autoClose(s){
+    var depth = 0;
+    for(var i = 0; i < s.length; i++){
+      if(s.charAt(i) === "("){ depth++; }
+      else if(s.charAt(i) === ")"){ depth--; }
+    }
+    if(depth > 0){ s += new Array(depth + 1).join(")"); }
+    return s;
+  }
+
+  /* ================= Formázás: mindig teljes alak ================= */
+  function expandParts(v){
+    // {sign, intPart, fracPart} — tudományos jelölés nélkül, minden számjeggyel
+    var t = v;
+    if(t.c === 0n){ return {sign:"", intPart:"0", fracPart:""}; }
+    var s = absBig(t.c).toString();
+    var point = s.length + t.e;
+    if(point > MAX_DIGITS){ throw tooLarge(); }
+    if(point < -MAX_DIGITS){ throw tooSmall(); }
+    var intPart, fracPart;
+    if(point <= 0){
+      intPart = "0";
+      fracPart = new Array(-point + 1).join("0") + s;
+    } else if(point >= s.length){
+      intPart = s + new Array(point - s.length + 1).join("0");
+      fracPart = "";
+    } else {
+      intPart = s.slice(0, point);
+      fracPart = s.slice(point);
+    }
+    return {sign: t.c < 0n ? "−" : "", intPart:intPart, fracPart:fracPart};
+  }
+  function groupDigits(s, size, fromRight){
+    if(s.length <= size){ return s; }
+    var parts = [];
+    if(fromRight){
+      var i = s.length;
+      while(i > 0){ parts.unshift(s.slice(Math.max(0, i - size), i)); i -= size; }
+    } else {
+      for(var j = 0; j < s.length; j += size){ parts.push(s.slice(j, j + size)); }
+    }
+    return parts.join(" ");
+  }
+  function formatGrouped(v){
+    var p = expandParts(v);
+    var out = p.sign + groupDigits(p.intPart, 3, true);
+    if(p.fracPart){ out += "," + groupDigits(p.fracPart, 5, false); }
+    return out;
+  }
+  function formatPlain(v, decimalComma){
+    var p = expandParts(v);
+    var out = (p.sign ? "-" : "") + p.intPart;
+    if(p.fracPart){ out += (decimalComma ? "," : ".") + p.fracPart; }
+    return out;
+  }
+  function digitStats(v){
+    var p = expandParts(v);
+    var intDigits = p.intPart === "0" ? 0 : p.intPart.length;
+    var fracDigits = p.fracPart.length;
+    var total = intDigits + fracDigits;
+    if(total === 0){ total = 1; }
+    return {total:total, intDigits:intDigits, fracDigits:fracDigits};
+  }
+  function metaText(v, exact){
+    var st = digitStats(v);
+    var parts = [];
+    if(exact){
+      parts.push("Pontos eredmény");
+    } else {
+      parts.push("≈ Közelítő érték, " + precision.toLocaleString("hu-HU") + " értékes számjegyig");
+    }
+    parts.push(st.total.toLocaleString("hu-HU") + " számjegy");
+    if(st.fracDigits > 0 && st.intDigits > 0){
+      parts.push("egész rész " + st.intDigits.toLocaleString("hu-HU") +
+                 ", tört rész " + st.fracDigits.toLocaleString("hu-HU"));
+    }
+    return parts.join(" · ");
+  }
+  function displayExpr(s){
+    return s
+      .replace(/([0-9]*\.?[0-9]+)e([+-]?[0-9]+)/g, function(m, mant, exp){
+        var expNum = parseInt(exp, 10);
+        if(Math.abs(expNum) <= MAX_DIGITS){
+          try{ return formatPlain(parseLiteral(m), true).replace("-", "−"); }
+          catch(e){ return m; }
+        }
+        return mant.replace(".", ",") + "×10^" + exp;
+      })
+      .replace(/asin\(/g, "sin⁻¹(")
+      .replace(/acos\(/g, "cos⁻¹(")
+      .replace(/atan\(/g, "tan⁻¹(")
+      .replace(/sqrt\(/g, "√(")
+      .replace(/cbrt\(/g, "³√(")
+      .replace(/\*/g, "×")
+      .replace(/\//g, "÷")
+      .replace(/-/g, "−")
+      .replace(/\./g, ",");
+  }
+
+  /* ================= Megjelenítés ================= */
+  var previewTimer = null;
+  var previewToken = 0;
+
+  function mainClassFor(text){
+    var len = text.length;
+    return "main-line" + (len > 90 ? " huge" : len > 34 ? " xlong" : len > 15 ? " long" : "");
+  }
+
+  var STORE_KEY = "ee991206c79a24ff";
+  var saveTimer = null;
+  var repeatOp = "", repeatOperand = "", repeatChain = "";
+  function resetRepeat(){ repeatOp = repeatOperand = repeatChain = ""; }
+  function detectRepeat(closed){
+    // Csak egyértelmű, azonos műveletű számláncok ismétlése.
+    var m = /^(-?\d+(?:\.\d+)?)([+*\/-])(-?\d+(?:\.\d+)?)(.*)$/.exec(closed);
+    if(!m) return;
+    var tail = m[4], operand = m[3], op = m[2];
+    while(tail){
+      if(tail[0] !== op) return;
+      var n = /^-?\d+(?:\.\d+)?/.exec(tail.slice(1));
+      if(!n) return;
+      operand=n[0]; tail=tail.slice(1+n[0].length);
+    }
+    repeatOp=op; repeatOperand=operand; repeatChain=closed;
+  }
+  function pack(v){ return v === null ? null : {c:v.c.toString(),e:v.e,ex:v.ex}; }
+  function unpack(v){ return v === null ? null : val(BigInt(v.c),v.e,v.ex); }
+  function saveState(){
+    try{
+      localStorage.setItem(STORE_KEY, JSON.stringify({expr:expr,justEvaluated:justEvaluated,lastResult:pack(lastResult),lastExact:lastExact,lastExprDisplay:lastExprDisplay,lastClosedExpr:lastClosedExpr,baseApprox:baseApprox,memory:pack(memory),angleMode:angleMode,inv:inv,precision:precision,repeatOp:repeatOp,repeatOperand:repeatOperand,repeatChain:repeatChain,errorMsg:errorMsg,pasteDraft:pasteInput.value}));
+    }catch(e){ console.warn("Mentési hiba",e); }
+  }
+  function scheduleSave(){ clearTimeout(saveTimer); saveState(); }
+  function loadState(){
+    try{
+      var raw=localStorage.getItem(STORE_KEY); if(!raw)return;
+      var s=JSON.parse(raw), r=unpack(s.lastResult), m=unpack(s.memory);
+      if(typeof s.expr!=="string" || ![50,100,500,1000,2000,5000].includes(s.precision))return;
+      expr=s.expr; justEvaluated=!!s.justEvaluated; lastResult=r; lastExact=!!s.lastExact;
+      lastExprDisplay=s.lastExprDisplay||""; lastClosedExpr=s.lastClosedExpr||""; baseApprox=!!s.baseApprox;
+      memory=m; angleMode=s.angleMode==="RAD"?"RAD":"DEG"; inv=!!s.inv; precision=s.precision;
+      precisionSelect.value=String(precision);
+      repeatOp=s.repeatOp||""; repeatOperand=s.repeatOperand||""; repeatChain=s.repeatChain||"";
+      errorMsg=typeof s.errorMsg==="string"?s.errorMsg:"";
+      pasteInput.value=typeof s.pasteDraft==="string"?s.pasteDraft:"";
+    }catch(e){console.warn("Betöltési hiba",e);}
+  }
+  window.addEventListener("beforeunload",saveState);
+  window.addEventListener("pagehide",saveState);
+  document.addEventListener("visibilitychange",function(){if(document.hidden)saveState();});
+
+  function render(){
+    scheduleSave();
+    errorLine.textContent = errorMsg;
+    angleBadge.textContent = angleMode;
+    angleBtn.textContent = angleMode;
+    if(memory === null){
+      memBadge.hidden = true;
+    } else {
+      memBadge.hidden = false;
+      memBadge.textContent = "M";
+      memBadge.title = "Memória: " + digitStats(memory).total.toLocaleString("hu-HU") + " számjegy";
+    }
+
+    var mainText, meta = "";
+    previewToken++;
+    if(previewTimer){ clearTimeout(previewTimer); previewTimer = null; }
+    previewLine.textContent = "";
+    previewLine.className = "preview-line";
+
+    if(justEvaluated && lastResult !== null){
+      exprLine.textContent = lastExprDisplay + " =";
+      exprLine.className = "expr-line" + (lastExprDisplay.length > 60 ? " long" : "");
+      mainText = (lastExact ? "" : "≈ ") + formatGrouped(lastResult);
+      meta = metaText(lastResult, lastExact);
+    } else if(expr === ""){
+      exprLine.textContent = "";
+      exprLine.className = "expr-line";
+      mainText = "0";
+    } else {
+      exprLine.textContent = "";
+      exprLine.className = "expr-line";
+      mainText = displayExpr(expr);
+      if(/^-?[0-9.]+$/.test(expr)){
+        var digitCount = expr.replace(/[^0-9]/g, "").length;
+        if(digitCount > 15){
+          meta = "Beírt szám: " + digitCount.toLocaleString("hu-HU") + " számjegy";
+        }
+      } else {
+        schedulePreview();
+      }
+    }
+    mainLine.textContent = mainText;
+    mainLine.className = mainClassFor(mainText);
+    mainLine.scrollTop = 0;
+    exprLine.scrollTop = 0;
+    resultMeta.textContent = meta;
+  }
+
+  function schedulePreview(){
+    var snapshot = expr;
+    var token = previewToken;
+    if(snapshot.length > 20000){ return; }
+    // Nagyon drága előnézetet nem számolunk minden billentyűre;
+    // az egyenlőségjel ilyenkor is a teljes eredményt adja.
+    var factMatch = /([0-9]{4,})!/.exec(snapshot);
+    if(factMatch && parseInt(factMatch[1], 10) > 3000){ return; }
+    if(/\^\s*\(?\s*[0-9]{6,}/.test(snapshot)){ return; }
+    previewTimer = setTimeout(function(){
+      if(token !== previewToken || expr !== snapshot || justEvaluated){ return; }
+      try{
+        var v = evaluateExpression(autoClose(snapshot));
+        var exact = v.ex && !baseApprox;
+        var fin = finalizeVal(val(v.c, v.e, exact));
+        var text = "= " + (exact ? "" : "≈ ") + formatGrouped(fin);
+        previewLine.textContent = text;
+        previewLine.className = "preview-line" + (text.length > 40 ? " long" : "");
+        previewLine.scrollTop = 0;
+      }catch(e){
+        previewLine.textContent = "";
+      }
+    }, 180);
+  }
+
+  /* ================= Bevitel ================= */
+  function lastChar(){ return expr.charAt(expr.length - 1); }
+  function endsWithValue(){
+    return /[0-9)%!πe]/.test(lastChar());
+  }
+  function startFreshIfNeeded(kind){
+    if(!justEvaluated){ return; }
+    if(kind === "value"){
+      expr = "";
+      baseApprox = false;
+    }
+    justEvaluated = false;
+    errorMsg = "";
+  }
+  function wrapNegative(plain){
+    return plain.charAt(0) === "-" ? "(" + plain + ")" : plain;
+  }
+
+  function insert(text){
+    if(justEvaluated && repeatOp && text===repeatOp){ repeatCalculation(); return; }
+    if(/^[+*\/-]$/.test(text) && expr.endsWith(text) && !justEvaluated){
+      var candidate=expr.slice(0,-1); resetRepeat(); detectRepeat(candidate);
+      if(repeatOp===text){expr=candidate; equals(); if(justEvaluated && repeatOp) repeatCalculation(); return;}
+      resetRepeat();
+    }
+    resetRepeat();
+    var isValueStart = /^[0-9.πe(]/.test(text) || /^[a-z]+\($/.test(text);
+    startFreshIfNeeded(isValueStart ? "value" : "operator");
+    errorMsg = "";
+
+    if(text === "."){
+      var tail = /[0-9.]*$/.exec(expr)[0];
+      if(tail.indexOf(".") !== -1){ render(); return; }
+      if(!/[0-9]/.test(lastChar())){ expr += "0"; }
+      expr += ".";
+      render();
+      return;
+    }
+    if(text.length === 1 && "+-*/^".indexOf(text) !== -1){
+      var op = text;
+      if(expr === ""){
+        if(op === "-"){ expr = "-"; }
+        render();
+        return;
+      }
+      var c = lastChar();
+      if("+-*/^".indexOf(c) !== -1){
+        if(op === "-" && (c === "*" || c === "/" || c === "^")){
+          expr += "-";
+        } else if(expr.length >= 2 && "+-*/^".indexOf(expr.charAt(expr.length - 2)) !== -1 && c === "-"){
+          expr = expr.slice(0, -2) + op;
+        } else {
+          expr = expr.slice(0, -1) + op;
+        }
+        render();
+        return;
+      }
+      if(c === "(" && op !== "-"){ render(); return; }
+      expr += op;
+      render();
+      return;
+    }
+    if(text === ")"){
+      var depth = 0;
+      for(var i = 0; i < expr.length; i++){
+        if(expr.charAt(i) === "("){ depth++; }
+        else if(expr.charAt(i) === ")"){ depth--; }
+      }
+      if(depth <= 0 || !endsWithValue()){ render(); return; }
+      expr += ")";
+      render();
+      return;
+    }
+    if(text === "%" || text === "!"){
+      if(!endsWithValue()){ render(); return; }
+      expr += text;
+      render();
+      return;
+    }
+    expr += text;
+    render();
+  }
+  function insertFunction(name){ insert(name + "("); }
+
+  function backspace(){
+    resetRepeat();
+    errorMsg = "";
+    if(justEvaluated){
+      justEvaluated = false;
+      expr = lastClosedExpr;
+      render();
+      return;
+    }
+    var m = /(asin|acos|atan|sqrt|cbrt|sin|cos|tan|ln|log|abs|exp)\($/.exec(expr);
+    if(m){ expr = expr.slice(0, expr.length - m[0].length); }
+    else { expr = expr.slice(0, -1); }
+    if(expr === ""){ baseApprox = false; }
+    render();
+  }
+  function clearAll(){
+    resetRepeat();
+    expr = "";
+    justEvaluated = false;
+    lastResult = null;
+    lastExprDisplay = "";
+    lastClosedExpr = "";
+    baseApprox = false;
+    errorMsg = "";
+    render();
+  }
+  function toggleSign(){
+    resetRepeat();
+    errorMsg = "";
+    if(justEvaluated && lastResult !== null){
+      lastResult = negVal(lastResult);
+      expr = wrapNegative(formatPlain(lastResult, false));
+      render();
+      return;
+    }
+    if(expr === ""){ expr = "-"; render(); return; }
+    if(expr === "-"){ expr = ""; render(); return; }
+    if(/^-\(/.test(expr) && expr.charAt(expr.length - 1) === ")"){
+      expr = expr.slice(2, -1);
+    } else if(/^-?[0-9.]+$/.test(expr)){
+      expr = expr.charAt(0) === "-" ? expr.slice(1) : "-" + expr;
+    } else {
+      expr = "-(" + autoClose(expr) + ")";
+    }
+    render();
+  }
+  function applyPostfixAction(action){
+    resetRepeat();
+    errorMsg = "";
+    if(action === "pow10"){ insert("10^("); return; }
+    if(action === "expow"){ insert("e^("); return; }
+    startFreshIfNeeded("operator");
+    if(!endsWithValue()){ render(); return; }
+    if(action === "square"){ expr += "^2"; }
+    else if(action === "reciprocal"){ expr += "^(-1)"; }
+    render();
+  }
+
+  function currentValue(){
+    if(justEvaluated && lastResult !== null){
+      return val(lastResult.c, lastResult.e, lastExact);
+    }
+    if(expr === ""){ return zeroVal(true); }
+    var v = evaluateExpression(autoClose(expr));
+    return finalizeVal(val(v.c, v.e, v.ex && !baseApprox));
+  }
+
+  function repeatCalculation(){
+    try{
+      var next = expr + repeatOp + "(" + repeatOperand + ")";
+      var v = evaluateExpression(next), exact = v.ex && !baseApprox;
+      var result = finalizeVal(val(v.c,v.e,exact));
+      var plain = wrapNegative(formatPlain(result,false));
+      repeatChain += repeatOp + repeatOperand;
+      lastResult=result; lastExact=exact; lastClosedExpr=next;
+      lastExprDisplay=displayExpr(repeatChain); expr=plain;
+      baseApprox=!exact; justEvaluated=true; errorMsg="";
+    }catch(e){errorMsg=e instanceof CalcError?e.message:"Hibás kifejezés";}
+    render();
+  }
+  function equals(){
+    if(justEvaluated && repeatOp){repeatCalculation(); return;}
+    if(justEvaluated || expr === ""){ return; }
+    resetRepeat();
+    if(/[+*\/-]$/.test(expr)){
+      var candidate=expr.slice(0,-1); detectRepeat(candidate);
+      if(repeatOp===expr.slice(-1)) expr=candidate;
+      resetRepeat();
+    }
+    var closed = autoClose(expr);
+    try{
+      var v = evaluateExpression(closed);
+      var exact = v.ex && !baseApprox;
+      lastResult = finalizeVal(val(v.c, v.e, exact));
+      lastExact = exact;
+      lastClosedExpr = closed;
+      lastExprDisplay = displayExpr(closed);
+      detectRepeat(closed);
+      expr = wrapNegative(formatPlain(lastResult, false));
+      baseApprox = !exact;
+      justEvaluated = true;
+      errorMsg = "";
+    }catch(e){
+      errorMsg = e instanceof CalcError ? e.message : "Hibás kifejezés";
+    }
+    render();
+  }
+
+  /* ================= Memória ================= */
+  function memoryOp(action){
+    errorMsg = "";
+    try{
+      if(action === "mc"){ memory = null; }
+      else if(action === "mplus" || action === "mminus"){
+        var cur = currentValue();
+        var base = memory === null ? zeroVal(true) : memory;
+        var combined = action === "mplus" ? addVals(base, cur) : subVals(base, cur);
+        memory = finalizeVal(combined);
+      } else if(action === "mr"){
+        if(memory === null){ render(); return; }
+        resetRepeat();
+        startFreshIfNeeded("value");
+        var text = wrapNegative(formatPlain(memory, false));
+        if(endsWithValue()){ expr += "*"; }
+        expr += text;
+        if(!memory.ex){ baseApprox = true; }
+      }
+    }catch(e){
+      errorMsg = e instanceof CalcError ? e.message : "Hibás kifejezés";
+    }
+    render();
+  }
+
+  /* ================= Másolás (felugró üzenet nélkül) ================= */
+  var copyTimer = null;
+  function saveHTML(){
+    try {
+      if(!justEvaluated && /[+*\/-]$/.test(expr)){ equals(); }
+      var v = currentValue();
+      var expression = justEvaluated ? lastExprDisplay : displayExpr(autoClose(expr || "0"));
+      var now = new Date();
+      var pad = function(n){return String(n).padStart(2,"0");};
+      var stamp = now.getFullYear()+"-"+pad(now.getMonth()+1)+"-"+pad(now.getDate())+"_"+pad(now.getHours())+"-"+pad(now.getMinutes())+"-"+pad(now.getSeconds());
+      var esc = function(x){return String(x).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");};
+      var fields = {STAMP:stamp,TIME:now.toLocaleString("hu-HU"),EXPR:expression,RESULT:formatPlain(v,false),NOTE:"Precision: "+precision+" significant digits. "+(v.ex?"Exact result.":"Approximate result.")};
+      var html = "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n    <meta charset=\"UTF-8\">\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n    <title>Calculator Result - __STAMP__</title>\n    <style>\n        body { font-family: sans-serif; padding: 20px; background-color: #f4f4f4; }\n        .container { max-width: 800px; margin: 0 auto; background-color: #fff; padding: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }\n        h1 { color: #333; border-bottom: 2px solid #ccc; padding-bottom: 10px; }\n        .timestamp { color: #777; font-size: 0.9em; margin-bottom: 20px; }\n        .history-box { \n            color: #555; \n            margin-bottom: 20px; \n            white-space: pre-wrap; \n            word-break: break-all;\n            background-color: #f9f9f9;\n            padding: 10px;\n            border-radius: 4px;\n            font-family: monospace;\n        }\n        .result-box { background-color: #eee; padding: 15px; border-radius: 5px; font-size: 1.5em; font-family: monospace; overflow-x: auto; white-space: pre-wrap; word-break: break-all; }\n        .note { margin-top: 15px; font-size: 0.8em; color: #999; }\n    </style>\n</head>\n<body>\n    <div class=\"container\">\n        <h1>Big Precision Calculator Result</h1><div style=\"font-size:16px;font-weight:bold;margin:12px 0;overflow-wrap:anywhere\">Program ID : 53d16f096f06ace5</div>\n        <div class=\"timestamp\">Timestamp: __TIME__</div>\n        \n        <p><strong>Calculation:</strong></p>\n        <div class=\"history-box\">__EXPR__</div> \n        \n        <p><strong>Final Result:</strong></p>\n        <div class=\"result-box\">__RESULT__</div>\n        \n        <p class=\"note\">__NOTE__</p>\n    </div>\n</body>\n</html>".replace(/__(STAMP|TIME|EXPR|RESULT|NOTE)__/g,function(_,k){return esc(fields[k]);});
+      var url = URL.createObjectURL(new Blob([html],{type:"text/html;charset=utf-8"}));
+      var a = document.createElement("a"); a.href=url; a.download="calculator_result_"+stamp+".html"; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function(){URL.revokeObjectURL(url);},30000);
+    } catch(e){errorMsg=e instanceof CalcError?e.message:"A HTML mentés sikertelen";render();}
+  }
+  function copyResult(){
+    var text;
+    try{
+      text = formatPlain(currentValue(), true);
+    }catch(e){
+      errorMsg = e instanceof CalcError ? e.message : "Hibás kifejezés";
+      render();
+      return;
+    }
+    function done(){
+      copyBtn.textContent = "Másolva ✓";
+      if(copyTimer){ clearTimeout(copyTimer); }
+      copyTimer = setTimeout(function(){ copyBtn.textContent = "Másolás"; }, 1600);
+    }
+    if(typeof navigator !== "undefined" && navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(text).then(done, function(){ fallbackCopy(text); done(); });
+    } else {
+      fallbackCopy(text);
+      done();
+    }
+  }
+  function fallbackCopy(text){
+    var ta = document.createElement("textarea");
+    ta.value = text;
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    try{ document.execCommand("copy"); }catch(e){}
+    document.body.removeChild(ta);
+  }
+
+  /* ================= Beillesztés ================= */
+  function sanitizeInput(text){
+    var s = String(text).trim().toLowerCase();
+    s = s.replace(/[\s   ]+/g, "");
+    s = s.replace(/−/g, "-").replace(/×/g, "*").replace(/·/g, "*").replace(/÷/g, "/");
+    s = s.replace(/sin⁻¹/g, "asin").replace(/cos⁻¹/g, "acos").replace(/tan⁻¹/g, "atan");
+    s = s.replace(/³√\(/g, "cbrt(").replace(/√\(/g, "sqrt(").replace(/√/g, "sqrt(");
+    if(s.indexOf(",") !== -1 && s.indexOf(".") !== -1){
+      s = s.replace(/\./g, "").replace(/,/g, ".");   // 1.234,56 alak
+    } else {
+      s = s.replace(/,/g, ".");
+    }
+    s = s.replace(/([0-9)])x([0-9(])/g, "$1*$2");
+    if(!/^[0-9a-zπ.+\-*/^%!()]+$/.test(s)){
+      throw new CalcError("A beillesztett szöveg érvénytelen karaktereket tartalmaz");
+    }
+    tokenize(s);   // ellenőrzés: ismeretlen jelek kiszűrése
+    return s;
+  }
+  function loadPasted(){
+    var text = pasteInput.value;
+    if(!text.trim()){ return; }
+    try{
+      resetRepeat();
+      expr = sanitizeInput(text);
+      baseApprox = false;
+      justEvaluated = false;
+      errorMsg = "";
+      pasteInput.value = "";
+      equals();
+    }catch(e){
+      errorMsg = e instanceof CalcError ? e.message : "Hibás kifejezés";
+      render();
+    }
+  }
+  document.getElementById("pasteBtn").addEventListener("click", loadPasted);
+  pasteInput.addEventListener("input", saveState);
+  pasteInput.addEventListener("keydown", function(ev){
+    if(ev.key === "Enter"){ ev.preventDefault(); loadPasted(); }
+  });
+  document.addEventListener("paste", function(ev){
+    var target = ev.target;
+    if(target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT")){
+      return;
+    }
+    var text = ev.clipboardData ? ev.clipboardData.getData("text") : "";
+    if(!text){ return; }
+    ev.preventDefault();
+    try{
+      var s = sanitizeInput(text);
+      var isValueStart = /^[0-9.πe(]/.test(s) || /^[a-z]+\(/.test(s);
+      startFreshIfNeeded(isValueStart ? "value" : "operator");
+      errorMsg = "";
+      expr += s;
+      render();
+    }catch(e){
+      errorMsg = e instanceof CalcError ? e.message : "Hibás kifejezés";
+      render();
+    }
+  });
+
+  /* ================= Pontosság, INV, szögmérték ================= */
+  precisionSelect.addEventListener("change", function(){
+    precision = parseInt(precisionSelect.value, 10) || 100;
+    errorMsg = "";
+    if(justEvaluated && lastClosedExpr){
+      try{
+        var v = evaluateExpression(lastClosedExpr);
+        var exact = v.ex && !(baseApprox && !lastExact);
+        lastResult = finalizeVal(val(v.c, v.e, exact));
+        lastExact = exact;
+        expr = wrapNegative(formatPlain(lastResult, false));
+        baseApprox = !exact;
+      }catch(e){ /* a korábbi eredmény marad */ }
+    }
+    render();
+  });
+
+  function refreshInv(){
+    invBtn.setAttribute("aria-pressed", inv ? "true" : "false");
+    var btns = document.querySelectorAll("[data-fn]");
+    for(var i = 0; i < btns.length; i++){
+      var b = btns[i];
+      if(inv && b.getAttribute("data-inv-label")){
+        b.textContent = b.getAttribute("data-inv-label");
+      } else {
+        b.textContent = b.getAttribute("data-label");
+      }
+    }
+  }
+
+  function bindAll(selector, handler){
+    var els = document.querySelectorAll(selector);
+    for(var i = 0; i < els.length; i++){
+      (function(el){
+        el.addEventListener("click", function(){ handler(el); });
+      })(els[i]);
+    }
+  }
+  bindAll("[data-insert]", function(el){ insert(el.getAttribute("data-insert")); });
+  bindAll("[data-fn]", function(el){
+    if(inv && el.getAttribute("data-inv-fn")){
+      insertFunction(el.getAttribute("data-inv-fn"));
+    } else if(inv && el.getAttribute("data-inv-action")){
+      applyPostfixAction(el.getAttribute("data-inv-action"));
+    } else {
+      insertFunction(el.getAttribute("data-fn"));
+    }
+  });
+  bindAll("[data-action]", function(el){
+    var action = el.getAttribute("data-action");
+    switch(action){
+      case "clear": clearAll(); break;
+      case "backspace": backspace(); break;
+      case "equals": equals(); break;
+      case "sign": toggleSign(); break;
+      case "square": case "reciprocal": applyPostfixAction(action); break;
+      case "mc": case "mr": case "mplus": case "mminus": memoryOp(action); break;
+      case "copy": copyResult(); break;
+      case "savehtml": saveHTML(); break;
+      case "angle":
+        angleMode = angleMode === "DEG" ? "RAD" : "DEG";
+        errorMsg = "";
+        render();
+        break;
+      case "inv":
+        inv = !inv;
+        refreshInv();
+        saveState();
+        break;
+    }
+  });
+
+  /* ================= Billentyűzet ================= */
+  document.addEventListener("keydown", function(ev){
+    if(ev.metaKey || ev.ctrlKey || ev.altKey){ return; }
+    var target = ev.target;
+    if(target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT")){
+      return;
+    }
+    var key = ev.key;
+    if(/^[0-9]$/.test(key)){ insert(key); }
+    else if(key === "." || key === ","){ insert("."); }
+    else if(key === "+" || key === "-" || key === "*" || key === "/" || key === "^"){ insert(key); }
+    else if(key === "x" || key === "X"){ insert("*"); }
+    else if(key === "(" || key === ")" || key === "%" || key === "!"){ insert(key); }
+    else if(key === "p" || key === "P"){ insert("π"); }
+    else if(key === "e" || key === "E"){ insert("e"); }
+    else if(key === "Enter" || key === "="){ ev.preventDefault(); equals(); }
+    else if(key === "Backspace"){ ev.preventDefault(); backspace(); }
+    else if(key === "Escape" || key === "Delete"){ clearAll(); }
+  });
+
+  loadState();
+  refreshInv();
+  render();
+
+  /* Belső mag elérhetővé tétele ellenőrzéshez */
+  var root = typeof window !== "undefined" ? window : this;
+  root.SzamologepCore = {
+    evaluate: function(s, prec, mode){
+      if(prec){ precision = prec; }
+      if(mode){ angleMode = mode; }
+      var v = evaluateExpression(s);
+      var fin = finalizeVal(v);
+      return {text: formatPlain(fin, false), exact: v.ex, digits: digitStats(fin).total};
+    }
+  };
+})();
+</script>
+</body>
+</html>
