@@ -8,7 +8,7 @@
 <title>Könyvolvasó</title>
 <style>
   * { box-sizing: border-box; }
-  html, body { height: 100%; }
+  html, body { height: 100%; overscroll-behavior-y: none; }
   body {
     margin: 0;
     font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -63,6 +63,13 @@
 
   /* ---------- reading area ---------- */
   #reader { flex: 1; overflow-y: auto; overscroll-behavior: contain; }
+  #pullRefresh {
+    position: fixed; top: max(8px, env(safe-area-inset-top, 0px)); left: 50%;
+    transform: translateX(-50%); z-index: 80; pointer-events: none;
+    background: var(--bar); color: var(--ink); border: 1px solid var(--border);
+    border-radius: 999px; padding: 9px 16px; box-shadow: 0 3px 12px #0002;
+    font-size: 13px; font-weight: 600; white-space: nowrap;
+  }
   #page {
     max-width: 780px; margin: 26px auto 44px; padding: 50px 58px 58px;
     background: var(--sheet); border-radius: 6px;
@@ -413,6 +420,7 @@
   <div id="searchResults"></div>
 </section>
 
+<div id="pullRefresh" role="status" aria-live="polite" hidden></div>
 <div id="errorBanner" hidden role="alert">
   <span id="errorText"></span>
   <button id="errorCloseBtn" aria-label="Bezárás">×</button>
@@ -1011,15 +1019,15 @@ async function readCacheBook() {
   if (!head?.edition) return null;
   const response = await cache.match(cacheKey('archive', head.edition));
   if (!response) return null;
-  return { archive: { name:head.name, buffer:await response.arrayBuffer(), edition:head.edition },
+  return { archive: { name:head.name, buffer:await response.arrayBuffer(), edition:head.edition, demo:head.demo === true },
     state: await cacheJSON(cache, cacheKey('state',head.edition)), source:'cache' };
 }
 function readLocalBook() {
   try {
     const record = JSON.parse(localStorage.getItem(SMALL_ARCHIVE) || 'null');
-    if (!record?.data || !record.edition) return null;
+    if (!record?.edition || typeof record.data !== 'string' || (!record.data && record.demo !== true)) return null;
     const bytes = Uint8Array.from(atob(record.data), c => c.charCodeAt(0));
-    return { archive:{name:record.name,buffer:bytes.buffer,edition:record.edition}, state:stateFrom('localStorage'), source:'local' };
+    return { archive:{name:record.name,buffer:bytes.buffer,edition:record.edition,demo:record.demo === true}, state:stateFrom('localStorage'), source:'local' };
   } catch { return null; }
 }
 async function writeIDBBook(archive, state) {
@@ -1035,7 +1043,7 @@ async function writeCacheBook(archive, state) {
   await cache.put(cacheKey('archive',archive.edition), new Response(archive.buffer, { headers:{'Content-Type':'application/epub+zip'} }));
   await putJSON(cache, cacheKey('state',archive.edition),state);
   // A mutató csak a teljes fájl és az állapot sikeres írása után változik.
-  await putJSON(cache,cacheKey('latest'),{edition:archive.edition,name:archive.name});
+  await putJSON(cache,cacheKey('latest'),{edition:archive.edition,name:archive.name,demo:archive.demo === true});
   if (old?.edition && old.edition !== archive.edition) {
     await Promise.allSettled([cache.delete(cacheKey('archive',old.edition)),cache.delete(cacheKey('state',old.edition))]);
   }
@@ -1047,7 +1055,7 @@ function writeLocalBook(archive, state) {
     const bytes = new Uint8Array(archive.buffer);
     let binary = '';
     for (let i=0;i<bytes.length;i+=32768) binary += String.fromCharCode(...bytes.subarray(i,i+32768));
-    localStorage.setItem(SMALL_ARCHIVE,JSON.stringify({name:archive.name,edition:archive.edition,data:btoa(binary)}));
+    localStorage.setItem(SMALL_ARCHIVE,JSON.stringify({name:archive.name,edition:archive.edition,demo:archive.demo === true,data:btoa(binary)}));
     return mirror('localStorage',state);
   } catch { return false; }
 }
@@ -1092,7 +1100,7 @@ function writeCacheState(state) {
 }
 function save() {
   clearTimeout(scrollTimer);
-  if (!edition || rendering) return;
+  if (!edition || rendering) return Promise.resolve(false);
   lastScrollSave = Date.now();
   const state = snapshot(), ticket = ++saveRevision;
   const localOK = mirror('localStorage',state);
@@ -1100,11 +1108,12 @@ function save() {
   const tasks = [];
   if (savedBackends.idb) tasks.push(writeState(state));
   if (savedBackends.cache) tasks.push(writeCacheState(state));
-  Promise.allSettled(tasks).then(results => {
-    if (ticket !== saveRevision || edition !== state.edition) return;
-    if (!localOK && !results.some(r => r.status === 'fulfilled')) {
+  return Promise.allSettled(tasks).then(results => {
+    const ok = localOK || results.some(r => r.status === 'fulfilled');
+    if (ticket === saveRevision && edition === state.edition && !ok) {
       $('storageStatus').textContent = sessionOK ? 'Az olvasási hely csak átmenetileg mentve.' : 'Az olvasási hely mentése sikertelen.';
     }
+    return ok;
   });
 }
 async function restore() {
@@ -1121,7 +1130,7 @@ async function restore() {
       .filter(s => s?.edition === id).sort((a,b) => (b.savedAt || 0) - (a.savedAt || 0));
     const saved = states[0] || { edition:id, chapter:0, settings:{}, bookmarks:[] };
     stateClock = Math.max(stateClock,saved.savedAt || 0);
-    const parsed = await parseEpub(chosen.archive);
+    const parsed = chosen.archive.demo === true ? demoBook() : await parseEpub(chosen.archive);
     saved.chapter = Math.max(0,Math.min(parsed.chapters.length-1,Number(saved.chapter) || 0));
     Object.assign(settings,saved.settings || {});
     applySettings();
@@ -1229,7 +1238,7 @@ function stopVisual() {
   play.textContent = '👁️';
   play.setAttribute('aria-pressed', 'false');
   play.setAttribute('aria-label', 'Olvasás indítása vagy folytatása');
-  save();
+  return save();
 }
 function schedule(s) {
   clearTimeout(s.timer);
@@ -1703,7 +1712,33 @@ $('fileInput').addEventListener('change', function (event) {
 function pickFile() { $('fileInput').click(); }
 $('startOpenBtn').addEventListener('click', pickFile);
 $('openBtn').addEventListener('click', pickFile);
-$('demoBtn').addEventListener('click', function () { if (!opening) openBook(demoBook()); });
+async function openDemo() {
+  if (opening) return;
+  opening = true;
+  stopVisual();
+  try {
+    const id = stamp();
+    // A mintakönyv beépített, ezért csak az azonosítóját és állapotát tároljuk,
+    // a visszatöltéskor ugyanaz a könyv újra létrejön.
+    const archive = { name:'Mintakönyv', edition:id, demo:true, buffer:new ArrayBuffer(0) };
+    const initial = { chapter:0, wordIndex:null, fragmentOffset:0, top:0, ratio:0, width:0, edition:id,
+      settings:{...settings}, bookmarks:[], savedAt:stamp() };
+    const backends = await persistBook(archive,initial);
+    await openBook(demoBook());
+    savedBackends = backends;
+    if (backends.idb || backends.cache || backends.local) {
+      edition = id;
+      save();
+      $('storageStatus').textContent = 'A mintakönyv mentve a böngészőben.';
+    } else {
+      $('storageStatus').textContent = 'A mintakönyv nincs mentve.';
+      showError('A mintakönyv mentése sikertelen. A böngésző tárhelye nem érhető el.');
+    }
+  } catch (error) {
+    showError('Nem sikerült megnyitni a mintakönyvet. ' + error.message);
+  } finally { opening = false; }
+}
+$('demoBtn').addEventListener('click', openDemo);
 
 var dragDepth = 0;
 window.addEventListener('dragenter', function (e) {
@@ -1938,21 +1973,100 @@ document.addEventListener('keydown', function (e) {
   if (e.key === 'ArrowRight') renderChapter(currentChapter + 1);
   if (e.key === 'ArrowLeft') renderChapter(currentChapter - 1, { ratio: 1 });
 });
-var touchStartX = null, touchStartY = null;
-readerEl.addEventListener('touchstart', function (e) {
-  touchStartX = e.changedTouches[0].clientX;
-  touchStartY = e.changedTouches[0].clientY;
-}, { passive: true });
-readerEl.addEventListener('touchend', function (e) {
-  if (!book || touchStartX === null) return;
-  var dx = e.changedTouches[0].clientX - touchStartX;
-  var dy = e.changedTouches[0].clientY - touchStartY;
-  touchStartX = touchStartY = null;
-  if (Math.abs(dx) > 80 && Math.abs(dy) < 60) {
+/* A belső olvasóablak saját lehúzásos frissítése. A fejlécből bármely
+   olvasási helyen használható, magában a szövegben csak a fejezet tetején. */
+const pullNotice = $('pullRefresh');
+const PULL_DISTANCE = 90;
+let pullGesture = null, refreshing = false;
+function pullText(text) {
+  pullNotice.textContent = text;
+  pullNotice.hidden = false;
+}
+function resetPull() {
+  pullGesture = null;
+  if (!refreshing) pullNotice.hidden = true;
+}
+async function refreshReader() {
+  if (refreshing) return;
+  if (opening || rendering) {
+    showError('Várd meg a könyv vagy a fejezet betöltését.');
+    return;
+  }
+  if (navigator.onLine === false) {
+    showError('A frissítéshez internetkapcsolat szükséges.');
+    return;
+  }
+  refreshing = true;
+  pullText('Mentés és frissítés…');
+  try {
+    if (book) {
+      const ok = await stopVisual();
+      if (!ok) {
+        showError('A könyv olvasási helye nincs tartósan mentve, ezért nem frissítettem.');
+        refreshing = false;
+        pullNotice.hidden = true;
+        return;
+      }
+    }
+    // Kikerüljük a régi HTML böngészőpéldányát, de a tárolási kulcsok
+    // változatlanok: az URL csak egy frissítési időbélyeget kap.
+    const url = new URL(location.href);
+    url.searchParams.set('_refresh', String(Date.now()));
+    location.replace(url.href);
+  } catch (error) {
+    refreshing = false;
+    pullNotice.hidden = true;
+    showError('A frissítés nem sikerült. ' + error.message);
+  }
+}
+function beginTouch(e) {
+  if (refreshing || e.touches.length !== 1) { resetPull(); return; }
+  const header = e.currentTarget !== readerEl;
+  if (e.target.closest?.('button, input, select, textarea, a, [contenteditable="true"]')) { resetPull(); return; }
+  const t = e.touches[0];
+  pullGesture = {id:t.identifier,x:t.clientX,y:t.clientY,header,eligible:header || readerEl.scrollTop <= 2, pulling:false};
+}
+function moveTouch(e) {
+  const g = pullGesture;
+  if (!g || refreshing || e.touches.length !== 1) { resetPull(); return; }
+  const t = Array.from(e.touches).find(touch => touch.identifier === g.id);
+  if (!t) return;
+  const dx = t.clientX-g.x, dy = t.clientY-g.y;
+  if (!g.eligible) return;
+  if (!g.pulling && (dy < -12 || Math.abs(dx) > 24 && Math.abs(dx) > Math.abs(dy))) {
+    g.eligible = false;
+    return;
+  }
+  if (dy > 2 && dy > Math.abs(dx)*1.3) {
+    // Még a görgetés indulása előtt fogjuk meg a lefelé húzást a tetején.
+    if (e.cancelable) e.preventDefault();
+    if (dy > 12) {
+      g.pulling = true;
+      pullText(dy >= PULL_DISTANCE ? 'Engedd el a frissítéshez' : 'Húzd le a frissítéshez');
+    }
+  } else if (g.pulling && dy <= 12) {
+    pullNotice.hidden = true;
+  }
+}
+function endTouch(e) {
+  const g = pullGesture;
+  const t = g && Array.from(e.changedTouches).find(touch => touch.identifier === g.id);
+  resetPull();
+  if (!g || !t || refreshing) return;
+  const dx = t.clientX-g.x, dy = t.clientY-g.y;
+  if (g.eligible && dy >= PULL_DISTANCE && dy > Math.abs(dx)*1.3) {
+    refreshReader();
+  } else if (!g.pulling && !g.header && book && Math.abs(dx) > 80 && Math.abs(dy) < 60) {
     if (dx < 0) renderChapter(currentChapter + 1);
     else renderChapter(currentChapter - 1, { ratio: 1 });
   }
-}, { passive: true });
+}
+for (const area of [readerEl,$('bookHeading')]) {
+  area.addEventListener('touchstart',beginTouch,{passive:true});
+  area.addEventListener('touchmove',moveTouch,{passive:false});
+  area.addEventListener('touchend',endTouch,{passive:true});
+  area.addEventListener('touchcancel',resetPull,{passive:true});
+}
 
 applySettings();
 restore();
