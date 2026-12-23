@@ -296,8 +296,25 @@
     justify-content:stretch;align-content:stretch;
   }
   /* Wrap at spaces between digit groups, never inside a group that fits. */
-  .main-line{grid-area:result;word-break:normal;white-space:normal}
-  .error-line{grid-area:result;align-self:start;z-index:1;background:var(--card-2);padding:4px 0}
+  .main-line{grid-area:result;word-break:normal;white-space:normal;align-self:end;padding:0;line-height:52px}
+  .main-line.long{line-height:35px}
+  .main-line.xlong{line-height:26px}
+  .main-line.huge{line-height:26px}
+  @media(max-width:760px){
+    .main-line{line-height:45px}
+    .main-line.long{line-height:32px}
+    .main-line.xlong{line-height:24px}
+    .main-line.huge{line-height:25px}
+  }
+  /* Cover only the incomplete rows during free scrolling, not the scrollbar. */
+  .display::before,.display::after{
+    content:"";position:absolute;z-index:1;pointer-events:none;
+    left:var(--rows-left,0px);right:var(--rows-right,0px);
+    background:var(--card-2);
+  }
+  .display::before{top:var(--rows-top,0px);height:var(--clip-start,0px)}
+  .display::after{top:var(--clip-end-top,0px);height:var(--clip-end,0px)}
+  .error-line{grid-area:result;align-self:start;z-index:2;background:var(--card-2);padding:4px 0}
   .error-line:empty{display:none}
   .main-line,.error-line{
     min-height:0;min-width:0;max-height:none;max-width:100%;
@@ -311,7 +328,7 @@
       height:clamp(130px,38vh,180px);
       height:clamp(130px,38svh,180px);
     }
-    .main-line{font-size:28px}
+    .main-line{font-size:28px;line-height:33px}
   }
 </style>
 </head>
@@ -445,6 +462,43 @@
   var errorMsg = "";
 
   var mainLine = document.getElementById("mainLine");
+  var displayBox = mainLine.parentElement;
+  var rowPx = 52, keepResultTail = true;
+  function showCompleteRows(){
+    var pos = Math.max(0, mainLine.scrollTop), view = mainLine.clientHeight;
+    if(!view || !rowPx) return;
+    var total = mainLine.scrollHeight;
+    var startPhase = pos % rowPx;
+    var endPhase = (pos + view) % rowPx;
+    var trimStart = pos > .5 && startPhase > .5 && startPhase < rowPx - .5 ? rowPx - startPhase : 0;
+    var trimEnd = pos + view < total - .5 && endPhase > .5 && endPhase < rowPx - .5 ? endPhase : 0;
+    var top = mainLine.offsetTop, left = mainLine.offsetLeft;
+    displayBox.style.setProperty("--rows-left", left + "px");
+    displayBox.style.setProperty("--rows-right", Math.max(0, displayBox.clientWidth - left - mainLine.clientWidth) + "px");
+    displayBox.style.setProperty("--rows-top", top + "px");
+    displayBox.style.setProperty("--clip-start", trimStart + "px");
+    displayBox.style.setProperty("--clip-end-top", (top + view - trimEnd) + "px");
+    displayBox.style.setProperty("--clip-end", trimEnd + "px");
+  }
+  function fitCompleteRows(followTail){
+    var boxStyle = getComputedStyle(displayBox);
+    rowPx = parseFloat(getComputedStyle(mainLine).lineHeight) || 52;
+    var available = displayBox.getBoundingClientRect().height -
+      parseFloat(boxStyle.borderTopWidth) - parseFloat(boxStyle.borderBottomWidth) -
+      parseFloat(boxStyle.paddingTop) - parseFloat(boxStyle.paddingBottom);
+    var height = Math.max(rowPx, Math.floor((available + .001) / rowPx) * rowPx);
+    if(mainLine.style.height !== height + "px") mainLine.style.height = height + "px";
+    if(followTail) mainLine.scrollTop = mainLine.scrollHeight;
+    showCompleteRows();
+  }
+  mainLine.addEventListener("scroll",function(){
+    keepResultTail = mainLine.scrollTop + mainLine.clientHeight >= mainLine.scrollHeight - 1;
+    showCompleteRows();
+  },{passive:true});
+  if(typeof ResizeObserver === "function"){
+    new ResizeObserver(function(){ fitCompleteRows(keepResultTail); }).observe(displayBox);
+  }
+  window.addEventListener("resize",function(){ fitCompleteRows(keepResultTail); },{passive:true});
   var errorLine = document.getElementById("errorLine");
   var angleBtn = document.getElementById("angleBtn");
   var invBtn = document.getElementById("invBtn");
@@ -1656,7 +1710,8 @@
     }
     mainLine.textContent = mainText;
     mainLine.className = mainClassFor(mainText);
-    mainLine.scrollTop = mainLine.scrollHeight;
+    keepResultTail = true;
+    fitCompleteRows(true);
   }
 
   /* ================= Bevitel ================= */
