@@ -1,0 +1,27 @@
+{
+  "name": "Könyvolvasó 2",
+  "short_name": "Könyvolvasó 2",
+  "id": "./sample8.html",
+  "start_url": "./sample8.html",
+  "display": "standalone",
+  "icons": [
+    {
+      "src": "../../icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "../../icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "../../icons/maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
