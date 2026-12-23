@@ -344,16 +344,18 @@
     min-height:0;max-height:none;min-width:0;overflow:hidden;
     display:grid;
     grid-template-columns:minmax(0,1fr);
-    grid-template-rows:28px minmax(0,1fr) 28px 12px;
-    grid-template-areas:"expression" "result" "preview" "status";
+    grid-template-rows:28px minmax(0,1fr) 22px;
+    grid-template-areas:"expression" "result" "status";
+    padding-bottom:6px;
     justify-content:stretch;align-content:stretch;
   }
   .display-top{grid-area:expression;min-height:0;min-width:0;overflow:hidden}
   .expr-line{height:100%}
   .main-line{grid-area:result}
-  .preview-line{grid-area:preview}
-  .result-meta{grid-area:status;min-width:0;font-size:10px;line-height:1.1;white-space:nowrap}
-  .error-line{grid-column:1;grid-row:3 / 5;align-self:end;min-width:0;line-height:1.4;background:var(--card-2)}
+  .preview-line{grid-area:status;line-height:1.1}
+  .preview-line:empty{display:none}
+  .result-meta{grid-area:status;min-width:0;font-size:20px;line-height:1.05;white-space:nowrap}
+  .error-line{grid-area:status;min-width:0;line-height:1.4;background:var(--card-2)}
   .expr-line,.main-line,.preview-line,.result-meta,.error-line{
     min-height:0;min-width:0;max-height:none;max-width:100%;
     overflow-y:auto;overflow-x:hidden;
@@ -365,7 +367,7 @@
       padding:6px 10px;
       height:clamp(130px,38vh,180px);
       height:clamp(130px,38svh,180px);
-      grid-template-rows:24px minmax(0,1fr) 27px 12px;
+      grid-template-rows:24px minmax(0,1fr) 22px;
     }
     .main-line{font-size:28px}
   }
