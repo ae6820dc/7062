@@ -306,14 +306,23 @@
     .main-line.xlong{line-height:24px}
     .main-line.huge{line-height:25px}
   }
-  /* Cover only the incomplete rows during free scrolling, not the scrollbar. */
-  .display::before,.display::after{
-    content:"";position:absolute;z-index:1;pointer-events:none;
-    left:var(--rows-left,0px);right:var(--rows-right,0px);
-    background:var(--card-2);
+  /* Natív görgetősáv, de a látható szöveg ettől függetlenül,
+     mindig egész sorokra igazítva mozdul. Így a böngésző köztes
+     görgetési képkockái sem mutathatnak tört számsort. */
+  .row-scroll-track{color:transparent;-webkit-text-fill-color:transparent}
+  #completeRowView{
+    position:absolute;z-index:1;pointer-events:none;overflow:hidden;
+    clip-path:inset(.5px 0);
   }
-  .display::before{top:var(--rows-top,0px);height:var(--clip-start,0px)}
-  .display::after{top:var(--clip-end-top,0px);height:var(--clip-end,0px)}
+  #completeRowView .main-line{
+    position:absolute;top:0;left:0;width:100%;height:auto;
+    padding:0;margin:0;overflow:visible;max-height:none;max-width:none;
+    color:var(--ink);-webkit-text-fill-color:currentColor;
+    scrollbar-width:none;
+  }
+  .row-height-probe{
+    visibility:hidden;white-space:pre!important;overflow-wrap:normal!important;
+  }
   .error-line{grid-area:message;align-self:start;background:var(--card-2);padding:4px 0 8px;max-height:56px}
   .error-line:empty{display:none}
   .main-line,.error-line{
@@ -464,32 +473,59 @@
   var mainLine = document.getElementById("mainLine");
   var errorLine = document.getElementById("errorLine");
   var displayBox = mainLine.parentElement;
-  var rowPx = 52, keepResultTail = true;
+  var rowPx = 52, keepResultTail = true, visibleRows = 1, totalRows = 1;
+  var rowSource = document.createElement("div");
+  var rowView = document.createElement("div");
+  var rowText = document.createElement("div");
+  var rowProbe = document.createElement("div");
+  rowView.id = "completeRowView";
+  rowView.setAttribute("aria-hidden", "true");
+  rowProbe.textContent = new Array(129).join("0\n").slice(0, -1);
+  rowView.appendChild(rowText);
+  rowView.appendChild(rowProbe);
+  displayBox.appendChild(rowView);
+  mainLine.replaceChildren(rowSource);
+
+  function setResultText(text){
+    var cls = mainClassFor(text);
+    mainLine.className = cls + " row-scroll-track";
+    rowText.className = cls;
+    rowProbe.className = cls + " row-height-probe";
+    rowSource.textContent = text;
+    rowText.textContent = text;
+  }
+  setResultText("000");
+
   function showCompleteRows(){
-    var pos = Math.max(0, mainLine.scrollTop), view = mainLine.clientHeight;
-    if(!view || !rowPx) return;
-    var total = mainLine.scrollHeight;
-    var startPhase = pos % rowPx;
-    var endPhase = (pos + view) % rowPx;
-    var trimStart = pos > .5 && startPhase > .5 && startPhase < rowPx - .5 ? rowPx - startPhase : 0;
-    var trimEnd = pos + view < total - .5 && endPhase > .5 && endPhase < rowPx - .5 ? endPhase : 0;
-    var top = mainLine.offsetTop, left = mainLine.offsetLeft;
-    displayBox.style.setProperty("--rows-left", left + "px");
-    displayBox.style.setProperty("--rows-right", Math.max(0, displayBox.clientWidth - left - mainLine.clientWidth) + "px");
-    displayBox.style.setProperty("--rows-top", top + "px");
-    displayBox.style.setProperty("--clip-start", trimStart + "px");
-    displayBox.style.setProperty("--clip-end-top", (top + view - trimEnd) + "px");
-    displayBox.style.setProperty("--clip-end", trimEnd + "px");
+    // A natív scrollbar folyamatosan mozog. A kirajzolt réteg
+    // viszont csak teljes sorokkal lép, sohasem tört pixellel.
+    var maxRow = Math.max(0, totalRows - visibleRows);
+    var atEnd = mainLine.scrollTop + mainLine.clientHeight >= mainLine.scrollHeight - 1;
+    var row = atEnd ? maxRow : Math.max(0, Math.min(maxRow, Math.round(mainLine.scrollTop / rowPx)));
+    var offset = -row * rowPx;
+    rowText.style.transform = "translateY(" + offset + "px)";
   }
   function fitCompleteRows(followTail){
     var boxStyle = getComputedStyle(displayBox);
-    rowPx = parseFloat(getComputedStyle(mainLine).lineHeight) || 52;
+    // A ténylegesen kirajzolt sormagasságot mérjük; nagyításnál
+    // a számított CSS érték eltérhet a valódi sortávolságtól.
+    rowPx = rowProbe.getBoundingClientRect().height / 128 ||
+      parseFloat(getComputedStyle(mainLine).lineHeight) || 52;
     var available = displayBox.getBoundingClientRect().height -
       parseFloat(boxStyle.borderTopWidth) - parseFloat(boxStyle.borderBottomWidth) -
       parseFloat(boxStyle.paddingTop) - parseFloat(boxStyle.paddingBottom) -
       errorLine.getBoundingClientRect().height;
-    var height = Math.max(rowPx, Math.floor((available + .001) / rowPx) * rowPx);
+    visibleRows = Math.max(1, Math.floor((available + .001) / rowPx));
+    var height = visibleRows * rowPx;
     if(mainLine.style.height !== height + "px") mainLine.style.height = height + "px";
+    var sourceRect = rowSource.getBoundingClientRect();
+    var mainRect = mainLine.getBoundingClientRect();
+    var boxRect = displayBox.getBoundingClientRect();
+    totalRows = Math.max(1, Math.round(sourceRect.height / rowPx));
+    rowView.style.left = (mainRect.left - boxRect.left - displayBox.clientLeft) + "px";
+    rowView.style.top = (mainRect.top - boxRect.top - displayBox.clientTop) + "px";
+    rowView.style.width = sourceRect.width + "px";
+    rowView.style.height = height + "px";
     if(followTail) mainLine.scrollTop = mainLine.scrollHeight;
     showCompleteRows();
   }
@@ -1683,7 +1719,7 @@
     if(candidates.length){
       candidates.sort(function(a,b){return b.stamp-a.stamp;});
       applyState(candidates[0]); refreshInv(); render();
-    }else{ mainLine.textContent="…"; }
+    }else{ setResultText("…"); fitCompleteRows(true); }
     try{
       var db=await openStateDB();
       if(db){
@@ -1731,8 +1767,7 @@
         mainText = numericLiteral ? displayGroupedLiteral(expr) : displayExpr(expr);
       }
     }
-    mainLine.textContent = mainText;
-    mainLine.className = mainClassFor(mainText);
+    setResultText(mainText);
     keepResultTail = true;
     fitCompleteRows(true);
   }
