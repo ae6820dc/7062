@@ -153,15 +153,6 @@
     font-variant-numeric:tabular-nums;
   }
   .preview-line.long{text-align:left;font-size:15px}
-  .result-meta{
-    text-align:right;
-    color:var(--muted);
-    font-size:13px;
-    font-weight:600;
-    line-height:1.4;
-    min-height:0;
-  }
-  .result-meta:empty{display:none}
   .error-line{
     text-align:right;
     color:var(--danger);
@@ -344,19 +335,19 @@
     min-height:0;max-height:none;min-width:0;overflow:hidden;
     display:grid;
     grid-template-columns:minmax(0,1fr);
-    grid-template-rows:28px minmax(0,1fr) 22px;
-    grid-template-areas:"expression" "result" "status";
+    grid-template-rows:28px minmax(0,1fr);
+    grid-template-areas:"expression" "result";
     padding-bottom:6px;
     justify-content:stretch;align-content:stretch;
   }
   .display-top{grid-area:expression;min-height:0;min-width:0;overflow:hidden}
-  .expr-line{height:100%}
   .main-line{grid-area:result}
-  .preview-line{grid-area:status;line-height:1.1}
-  .preview-line:empty{display:none}
-  .result-meta{grid-area:status;min-width:0;font-size:20px;line-height:1.05;white-space:nowrap}
-  .error-line{grid-area:status;min-width:0;line-height:1.4;background:var(--card-2)}
-  .expr-line,.main-line,.preview-line,.result-meta,.error-line{
+  .display-top .expr-line,.display-top .preview-line,.display-top .error-line{flex:1;height:100%}
+  .preview-line{line-height:1.35}
+  .expr-line:empty,.preview-line:empty,.error-line:empty{display:none}
+  .display-top:has(.error-line:not(:empty)) .expr-line,
+  .display-top:has(.error-line:not(:empty)) .preview-line{display:none}
+  .expr-line,.main-line,.preview-line,.error-line{
     min-height:0;min-width:0;max-height:none;max-width:100%;
     overflow-y:auto;overflow-x:hidden;
     overflow-wrap:anywhere;overscroll-behavior:contain;
@@ -367,7 +358,7 @@
       padding:6px 10px;
       height:clamp(130px,38vh,180px);
       height:clamp(130px,38svh,180px);
-      grid-template-rows:24px minmax(0,1fr) 22px;
+      grid-template-rows:24px minmax(0,1fr);
     }
     .main-line{font-size:28px}
   }
@@ -381,11 +372,10 @@
         <span class="badge" id="memBadge" hidden>M</span>
         <span class="badge" id="angleBadge">DEG</span>
         <div class="expr-line" id="exprLine" aria-hidden="true"></div>
+        <div class="preview-line" id="previewLine" aria-hidden="true"></div>
+        <div class="error-line" id="errorLine" role="alert"></div>
       </div>
       <div class="main-line" id="mainLine" role="status" aria-live="polite" aria-label="Kijelző">0</div>
-      <div class="preview-line" id="previewLine" aria-hidden="true"></div>
-      <div class="result-meta" id="resultMeta"></div>
-      <div class="error-line" id="errorLine" role="alert"></div>
     </div>
 
     <div class="row-settings">
@@ -512,7 +502,6 @@
   var exprLine = document.getElementById("exprLine");
   var mainLine = document.getElementById("mainLine");
   var previewLine = document.getElementById("previewLine");
-  var resultMeta = document.getElementById("resultMeta");
   var errorLine = document.getElementById("errorLine");
   var memBadge = document.getElementById("memBadge");
   var angleBadge = document.getElementById("angleBadge");
@@ -1498,9 +1487,6 @@
     if(total === 0){ total = 1; }
     return {total:total, intDigits:intDigits, fracDigits:fracDigits};
   }
-  function metaText(v){
-    return String(digitStats(v).total);
-  }
   function displayExpr(s){
     return s
       .replace(/([0-9]*\.?[0-9]+)e([+-]?[0-9]+)/g, function(m, mant, exp){
@@ -1587,7 +1573,7 @@
       memBadge.title = "Memória: " + digitStats(memory).total.toLocaleString("hu-HU") + " számjegy";
     }
 
-    var mainText, meta = "";
+    var mainText;
     previewToken++;
     if(previewTimer){ clearTimeout(previewTimer); previewTimer = null; }
     previewLine.textContent = "";
@@ -1597,7 +1583,6 @@
       exprLine.textContent = lastExprDisplay + " =";
       exprLine.className = "expr-line" + (lastExprDisplay.length > 60 ? " long" : "");
       mainText = (lastExact ? "" : "≈ ") + formatGrouped(lastResult);
-      meta = metaText(lastResult);
     } else if(expr === ""){
       exprLine.textContent = "";
       exprLine.className = "expr-line";
@@ -1606,12 +1591,7 @@
       exprLine.textContent = "";
       exprLine.className = "expr-line";
       mainText = displayExpr(expr);
-      if(/^-?[0-9.]+$/.test(expr)){
-        var digitCount = expr.replace(/[^0-9]/g, "").length;
-        if(digitCount > 15){
-          meta = String(digitCount);
-        }
-      } else {
+      if(!/^-?[0-9.]+$/.test(expr)){
         schedulePreview();
       }
     }
@@ -1619,7 +1599,6 @@
     mainLine.className = mainClassFor(mainText);
     mainLine.scrollTop = mainLine.scrollHeight;
     exprLine.scrollTop = exprLine.scrollHeight;
-    resultMeta.textContent = meta;
   }
 
   function schedulePreview(){
