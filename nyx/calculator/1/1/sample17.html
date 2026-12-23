@@ -1462,7 +1462,6 @@
   }
 
   var STORE_KEY = "448192e3a459a90c";
-  var saveTimer = null;
   var repeatOp = "", repeatOperand = "", repeatChain = "";
   function resetRepeat(){ repeatOp = repeatOperand = repeatChain = ""; }
   function detectRepeat(closed){
@@ -1480,33 +1479,157 @@
   }
   function pack(v){ return v === null ? null : {c:v.c.toString(),e:v.e,ex:v.ex}; }
   function unpack(v){ return v === null ? null : val(BigInt(v.c),v.e,v.ex); }
+
+  // A régi tárolókulcs változatlan. Az IndexedDB a tartós tartalék
+  // arra az esetre, ha a böngésző nem engedi a localStorage írását.
+  var stateDB = null, storageReady = false, stateClock = 0;
+  var lastSerialized = null, lastWriteOk = false, writeRevision = 0;
+  var storageWarning = "";
+  var STATE_DB_NAME = "nyx-calculator-state-v1";
+  var STATE_STORE = "states";
+
+  function snapshotState(){
+    return {expr:expr,justEvaluated:justEvaluated,lastResult:pack(lastResult),lastExact:lastExact,lastExprDisplay:lastExprDisplay,lastClosedExpr:lastClosedExpr,baseApprox:baseApprox,memory:pack(memory),angleMode:angleMode,inv:inv,precision:precision,repeatOp:repeatOp,repeatOperand:repeatOperand,repeatChain:repeatChain,errorMsg:errorMsg,pasteDraft:pasteInput.value};
+  }
+  function decodeState(raw){
+    try{
+      if(typeof raw !== "string" || !raw){ return null; }
+      var s = JSON.parse(raw);
+      if(typeof s.expr !== "string" || ![50,100,500,1000,2000,5000].includes(s.precision)){ return null; }
+      var r = unpack(s.lastResult), m = unpack(s.memory);
+      if(s.justEvaluated && r === null){ return null; }
+      return {raw:raw,s:s,r:r,m:m,stamp:Number.isSafeInteger(s.savedAt) ? s.savedAt : 0};
+    }catch(e){ return null; }
+  }
+  function readSync(name){
+    try{ return decodeState(window[name].getItem(STORE_KEY)); }
+    catch(e){ return null; }
+  }
+  function writeSync(name, raw){
+    try{ window[name].setItem(STORE_KEY,raw); return window[name].getItem(STORE_KEY) === raw; }
+    catch(e){ return false; }
+  }
+  function openStateDB(){
+    return new Promise(function(resolve){
+      var finished = false, request;
+      function done(db){
+        if(finished){ if(db){ db.close(); } return; }
+        finished = true; clearTimeout(timer); resolve(db);
+      }
+      var timer = setTimeout(function(){ done(null); }, 2500);
+      try{
+        request = window.indexedDB.open(STATE_DB_NAME,1);
+        request.onupgradeneeded = function(){
+          var db = request.result;
+          if(!db.objectStoreNames.contains(STATE_STORE)){ db.createObjectStore(STATE_STORE); }
+        };
+        request.onsuccess = function(){ done(request.result); };
+        request.onerror = function(){ done(null); };
+        request.onblocked = function(){ done(null); };
+      }catch(e){ done(null); }
+    });
+  }
+  function readDB(db){
+    return new Promise(function(resolve){
+      var settled = false;
+      function done(ok,raw){
+        if(settled){ return; }
+        settled = true; clearTimeout(timer); resolve({ok:ok,candidate:decodeState(raw)});
+      }
+      var timer = setTimeout(function(){ done(false,null); },2500);
+      try{
+        var tx = db.transaction(STATE_STORE,"readonly");
+        var req = tx.objectStore(STATE_STORE).get(STORE_KEY);
+        req.onsuccess = function(){ done(true,req.result); };
+        req.onerror = tx.onabort = function(){ done(false,null); };
+      }catch(e){ done(false,null); }
+    });
+  }
+  function updateStorageWarning(ok,sessionOK,revision){
+    if(revision !== writeRevision){ return; }
+    lastWriteOk = ok;
+    storageWarning = ok ? "" : (sessionOK ? "A tartós mentés nem érhető el; az eredmény csak átmenetileg mentve." : "A mentés nem érhető el. Az eredmény bezáráskor elveszhet.");
+    errorLine.textContent = errorMsg || storageWarning;
+  }
+  function persistRaw(raw){
+    var revision = ++writeRevision;
+    var localOK = writeSync("localStorage",raw);
+    var sessionOK = writeSync("sessionStorage",raw);
+    if(localOK){ updateStorageWarning(true,sessionOK,revision); }
+    if(!stateDB){ updateStorageWarning(localOK,sessionOK,revision); return; }
+    try{
+      var tx;
+      // A kalkuláció után azonnal indított tranzakció, ahol lehet szigorú tartóssággal.
+      try{ tx = stateDB.transaction(STATE_STORE,"readwrite",{durability:"strict"}); }
+      catch(e){ tx = stateDB.transaction(STATE_STORE,"readwrite"); }
+      tx.oncomplete = function(){ updateStorageWarning(true,sessionOK,revision); };
+      tx.onabort = function(){ updateStorageWarning(localOK,sessionOK,revision); };
+      tx.objectStore(STATE_STORE).put(raw,STORE_KEY);
+      // A már elindított írást ne ismételje a pagehide/beforeunload.
+      lastWriteOk = true;
+      if(typeof tx.commit === "function"){ tx.commit(); }
+    }catch(e){ updateStorageWarning(localOK,sessionOK,revision); }
+  }
   function saveState(){
-    try{
-      localStorage.setItem(STORE_KEY, JSON.stringify({expr:expr,justEvaluated:justEvaluated,lastResult:pack(lastResult),lastExact:lastExact,lastExprDisplay:lastExprDisplay,lastClosedExpr:lastClosedExpr,baseApprox:baseApprox,memory:pack(memory),angleMode:angleMode,inv:inv,precision:precision,repeatOp:repeatOp,repeatOperand:repeatOperand,repeatChain:repeatChain,errorMsg:errorMsg,pasteDraft:pasteInput.value}));
-    }catch(e){ console.warn("Mentési hiba",e); }
+    if(!storageReady){ return; }
+    var s = snapshotState(), serialized = JSON.stringify(s);
+    if(serialized === lastSerialized && lastWriteOk){ return; }
+    lastSerialized = serialized;
+    stateClock = Math.max(Date.now(),stateClock+1);
+    s.savedAt = stateClock;
+    persistRaw(JSON.stringify(s));
   }
-  function scheduleSave(){ clearTimeout(saveTimer); saveState(); }
-  function loadState(){
-    try{
-      var raw=localStorage.getItem(STORE_KEY); if(!raw)return;
-      var s=JSON.parse(raw), r=unpack(s.lastResult), m=unpack(s.memory);
-      if(typeof s.expr!=="string" || ![50,100,500,1000,2000,5000].includes(s.precision))return;
-      expr=s.expr; justEvaluated=!!s.justEvaluated; lastResult=r; lastExact=!!s.lastExact;
-      lastExprDisplay=s.lastExprDisplay||""; lastClosedExpr=s.lastClosedExpr||""; baseApprox=!!s.baseApprox;
-      memory=m; angleMode=s.angleMode==="RAD"?"RAD":"DEG"; inv=!!s.inv; precision=s.precision;
-      precisionSelect.value=String(precision);
-      repeatOp=s.repeatOp||""; repeatOperand=s.repeatOperand||""; repeatChain=s.repeatChain||"";
-      errorMsg=typeof s.errorMsg==="string"?s.errorMsg:"";
-      pasteInput.value=typeof s.pasteDraft==="string"?s.pasteDraft:"";
-    }catch(e){console.warn("Betöltési hiba",e);}
+  function scheduleSave(){ saveState(); }
+  function applyState(candidate){
+    var s = candidate.s;
+    expr=s.expr; justEvaluated=!!s.justEvaluated; lastResult=candidate.r; lastExact=!!s.lastExact;
+    lastExprDisplay=s.lastExprDisplay||""; lastClosedExpr=s.lastClosedExpr||""; baseApprox=!!s.baseApprox;
+    memory=candidate.m; angleMode=s.angleMode==="RAD"?"RAD":"DEG"; inv=!!s.inv; precision=s.precision;
+    precisionSelect.value=String(precision);
+    repeatOp=s.repeatOp||""; repeatOperand=s.repeatOperand||""; repeatChain=s.repeatChain||"";
+    errorMsg=typeof s.errorMsg==="string"?s.errorMsg:"";
+    pasteInput.value=typeof s.pasteDraft==="string"?s.pasteDraft:"";
+    stateClock=candidate.stamp;
   }
-  window.addEventListener("beforeunload",saveState);
+  async function loadState(){
+    var panel=document.querySelector(".calc");
+    panel.inert=true;
+    var candidates=[readSync("localStorage"),readSync("sessionStorage")].filter(Boolean);
+    // A kijelző ne villanjon nullára, amíg a tartós mentést keressük.
+    if(candidates.length){
+      candidates.sort(function(a,b){return b.stamp-a.stamp;});
+      applyState(candidates[0]); refreshInv(); render();
+    }else{ mainLine.textContent="…"; }
+    try{
+      var db=await openStateDB();
+      if(db){
+        var stored=await readDB(db);
+        if(stored.ok){
+          stateDB=db;
+          db.onversionchange=function(){db.close();if(stateDB===db){stateDB=null;}};
+          if(stored.candidate){ candidates.push(stored.candidate); }
+        }else{ db.close(); }
+      }
+      candidates.sort(function(a,b){return b.stamp-a.stamp;});
+      if(candidates.length){ applyState(candidates[0]); }
+    }catch(e){ console.warn("Betöltési hiba",e); }
+    finally{
+      // Csak a visszaolvasás befejezése után engedjük a billentyűket és a mentést.
+      // Meglévő állapotot az eredeti időbélyeggel tükrözünk a másik tárolóba.
+      lastSerialized=JSON.stringify(snapshotState());
+      storageReady=true;
+      refreshInv(); render(false);
+      panel.inert=false;
+      if(candidates.length){ persistRaw(candidates[0].raw); }
+      else { lastWriteOk=true; }
+    }
+  }
   window.addEventListener("pagehide",saveState);
   document.addEventListener("visibilitychange",function(){if(document.hidden)saveState();});
 
-  function render(){
-    scheduleSave();
-    errorLine.textContent = errorMsg;
+  function render(shouldSave){
+    if(shouldSave !== false){ scheduleSave(); }
+    errorLine.textContent = errorMsg || storageWarning;
     angleBtn.textContent = angleMode;
 
     var mainText;
@@ -1866,6 +1989,7 @@
     if(ev.key === "Enter"){ ev.preventDefault(); loadPasted(); }
   });
   document.addEventListener("paste", function(ev){
+    if(!storageReady){ return; }
     var target = ev.target;
     if(target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT")){
       return;
@@ -1963,6 +2087,7 @@
 
   /* ================= Billentyűzet ================= */
   document.addEventListener("keydown", function(ev){
+    if(!storageReady){ return; }
     if(ev.metaKey || ev.ctrlKey || ev.altKey){ return; }
     var target = ev.target;
     if(target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT")){
@@ -1982,8 +2107,6 @@
   });
 
   loadState();
-  refreshInv();
-  render();
 
   /* Belső mag elérhetővé tétele ellenőrzéshez */
   var root = typeof window !== "undefined" ? window : this;
