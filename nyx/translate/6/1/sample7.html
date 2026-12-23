@@ -66714,6 +66714,7 @@ zúzott seb	la lacerazione</script>
   }
 
   function search(){
+    document.querySelector('.wrap').style.minHeight = '';
     var queryRaw = q.value.trim();
     var query = norm(dir === 'it' ? stripArt(queryRaw.toLowerCase()) : queryRaw);
     clearBtn.classList.toggle('show', queryRaw.length > 0);
@@ -66795,11 +66796,23 @@ zúzott seb	la lacerazione</script>
   document.getElementById('dirIt').addEventListener('click', function(){ setDir('it'); q.focus(); });
 
   document.getElementById('random').addEventListener('click', function(){
+    // Measure the button's normal position even when the search bar is sticky.
+    var bar = this.closest('.searchbox');
+    var top = this.getBoundingClientRect().top;
+    bar.style.position = 'static';
+    var offset = window.scrollY + this.getBoundingClientRect().top - top;
+    bar.style.position = '';
+
     var idx = Math.floor(Math.random() * HU.length);
     q.value = dir === 'hu' ? HU[idx] : stripArt(IT[idx].split('; ')[0]);
     prefixOnly = false;
     search();
-    window.scrollTo({top: 0, behavior: 'instant'});
+    // Keep enough space for the same button position with a shorter result.
+    var target = Math.max(0, Math.round(offset));
+    if (target > 0) {
+      bar.closest('.wrap').style.minHeight = 'calc(100dvh + ' + target + 'px)';
+    }
+    window.scrollTo({top: target, behavior: 'instant'});
   });
 
   var nav = document.getElementById('letters');
