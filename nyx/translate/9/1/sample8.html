@@ -60973,8 +60973,38 @@ zúzott seb	vulnus; zamia
     clearTimeout(debounce);
     debounce = setTimeout(search, 110);
   });
-  clearBtn.addEventListener('click', function(){ q.value=''; prefixOnly=false; search(); q.focus(); });
-  moreBtn.addEventListener('click', renderMore);
+  function searchFromButton(button){
+    clearTimeout(debounce);
+    var bar = button.closest('.searchbox');
+    var target = window.scrollY;
+    if (bar) {
+      // Measure the unstuck bar so even a short result can keep it in place.
+      var top = bar.getBoundingClientRect().top;
+      bar.style.position = 'static';
+      target += bar.getBoundingClientRect().top - top;
+      bar.style.position = '';
+    }
+    search();
+    target = Math.max(0, Math.round(target));
+    if (target > 0) {
+      document.querySelector('.wrap').style.minHeight = 'calc(100dvh + ' + target + 'px)';
+    }
+    window.scrollTo({top: target, behavior: 'instant'});
+  }
+
+  clearBtn.addEventListener('click', function(){
+    q.value = '';
+    prefixOnly = false;
+    searchFromButton(this);
+    q.focus({preventScroll: true});
+  });
+  moreBtn.addEventListener('click', function(){
+    var top = moreBtn.getBoundingClientRect().top;
+    renderMore();
+    if (moreBtn.classList.contains('show')) {
+      window.scrollBy({top: moreBtn.getBoundingClientRect().top - top, behavior: 'instant'});
+    }
+  });
 
   function renderLetters(){
     var letters = dir === 'hu'
@@ -60986,35 +61016,23 @@ zúzott seb	vulnus; zamia
     }).join('');
   }
 
-  function setDir(d){
+  function setDir(d, button){
     dir = d;
     document.getElementById('dirHu').setAttribute('aria-pressed', d === 'hu' ? 'true' : 'false');
     document.getElementById('dirLa').setAttribute('aria-pressed', d === 'de' ? 'true' : 'false');
     q.placeholder = d === 'hu' ? 'Írj be egy szót… pl. szeretet' : 'Scribe verbum… e.g. amor';
     renderLetters();
-    search();
+    searchFromButton(button);
+    q.focus({preventScroll: true});
   }
-  document.getElementById('dirHu').addEventListener('click', function(){ setDir('hu'); q.focus(); });
-  document.getElementById('dirLa').addEventListener('click', function(){ setDir('la'); q.focus(); });
+  document.getElementById('dirHu').addEventListener('click', function(){ setDir('hu', this); });
+  document.getElementById('dirLa').addEventListener('click', function(){ setDir('la', this); });
 
   document.getElementById('random').addEventListener('click', function(){
-    // Measure the button's normal position even when the search bar is sticky.
-    var bar = this.closest('.searchbox');
-    var top = this.getBoundingClientRect().top;
-    bar.style.position = 'static';
-    var offset = window.scrollY + this.getBoundingClientRect().top - top;
-    bar.style.position = '';
-
     var idx = Math.floor(Math.random() * HU.length);
     q.value = dir === 'hu' ? HU[idx] : stripGen(LA[idx].split('; ')[0]);
     prefixOnly = false;
-    search();
-    // Keep enough space for the same button position with a shorter result.
-    var target = Math.max(0, Math.round(offset));
-    if (target > 0) {
-      bar.closest('.wrap').style.minHeight = 'calc(100dvh + ' + target + 'px)';
-    }
-    window.scrollTo({top: target, behavior: 'instant'});
+    searchFromButton(this);
   });
 
   var nav = document.getElementById('letters');
@@ -61023,13 +61041,18 @@ zúzott seb	vulnus; zamia
     if (!b) return;
     q.value = b.dataset.letter;
     prefixOnly = true;
-    search();
-    results.scrollIntoView({behavior:'smooth', block:'start'});
+    searchFromButton(b);
   });
 
   results.addEventListener('click', function(ev){
     var chip = ev.target.closest('button[data-word]');
-    if (chip){ q.value = chip.dataset.word; prefixOnly = false; search(); q.focus(); return; }
+    if (chip){
+      q.value = chip.dataset.word;
+      prefixOnly = false;
+      searchFromButton(chip);
+      q.focus({preventScroll: true});
+      return;
+    }
     var speak = ev.target.closest('button.speak');
     if (speak){
       var i = +speak.dataset.i;
