@@ -81455,6 +81455,7 @@ zúzottkőburkolat	le gravier; le grisbi
     q.value = dir === 'hu' ? HU[idx] : stripArt(FR[idx].split('; ')[0]);
     prefixOnly = false;
     search();
+    window.scrollTo({top: 0, behavior: 'instant'});
   });
 
   var nav = document.getElementById('letters');

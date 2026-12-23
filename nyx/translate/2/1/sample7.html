@@ -140346,6 +140346,7 @@ zűrzavart teremt	to clutter
     q.value = dir === 'hu' ? HU[idx] : EN[idx].split('; ')[0];
     prefixOnly = false;
     search();
+    window.scrollTo({top: 0, behavior: 'instant'});
   });
 
   // Letter index

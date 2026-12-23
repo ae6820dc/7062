@@ -70705,6 +70705,7 @@ zúzott seb	laceración
     q.value = dir === 'hu' ? HU[idx] : stripArt(ES[idx].split('; ')[0]);
     prefixOnly = false;
     search();
+    window.scrollTo({top: 0, behavior: 'instant'});
   });
 
   var nav = document.getElementById('letters');
