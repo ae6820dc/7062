@@ -1515,7 +1515,13 @@
       mainText = "000";
     } else {
       var numericLiteral = /^-?\d+(?:\.\d*)?$/.test(expr);
-      mainText = numericLiteral ? displayGroupedLiteral(expr) : displayExpr(expr);
+      var base = lastResult === null ? "" : wrapNegative(formatPlain(lastResult, false));
+      if(base && expr.startsWith(base)){
+        var formattedBase = (lastExact ? "" : "≈ ") + formatGrouped(lastResult);
+        mainText = formattedBase + displayExpr(expr.slice(base.length));
+      } else {
+        mainText = numericLiteral ? displayGroupedLiteral(expr) : displayExpr(expr);
+      }
     }
     mainLine.textContent = mainText;
     mainLine.className = mainClassFor(mainText);
@@ -1527,29 +1533,40 @@
   function endsWithValue(){
     return /[0-9)%!πe]/.test(lastChar());
   }
-  function startFreshIfNeeded(kind){
-    if(!justEvaluated){ return; }
-    if(kind === "value"){
-      expr = "";
-      baseApprox = false;
-    }
+  // A kiszámolt érték az AC megnyomásáig a következő művelet alapja.
+  function beginContinuation(kind){
+    if(!justEvaluated){ return true; }
+    if(kind === "value"){ return false; }
     justEvaluated = false;
     errorMsg = "";
+    return true;
+  }
+  function restoreResult(){
+    expr = wrapNegative(formatPlain(lastResult, false));
+    baseApprox = !lastExact;
+    justEvaluated = true;
+  }
+  function applyToResult(prefix, suffix){
+    resetRepeat();
+    expr = prefix + wrapNegative(formatPlain(lastResult, false)) + suffix;
+    justEvaluated = false;
+    equals();
   }
   function wrapNegative(plain){
     return plain.charAt(0) === "-" ? "(" + plain + ")" : plain;
   }
 
   function insert(text){
+    if(justEvaluated && !/^[+\-*/^%!]$/.test(text)){ return; }
     if(justEvaluated && repeatOp && text===repeatOp){ repeatCalculation(); return; }
     if(/^[+*\/-]$/.test(text) && expr.endsWith(text) && !justEvaluated){
       var candidate=expr.slice(0,-1); resetRepeat(); detectRepeat(candidate);
       if(repeatOp===text){expr=candidate; equals(); if(justEvaluated && repeatOp) repeatCalculation(); return;}
       resetRepeat();
     }
-    resetRepeat();
     var isValueStart = /^[0-9.πe(]/.test(text) || /^[a-z]+\($/.test(text);
-    startFreshIfNeeded(isValueStart ? "value" : "operator");
+    if(!beginContinuation(isValueStart ? "value" : "operator")){ return; }
+    resetRepeat();
     errorMsg = "";
 
     if(text === "."){
@@ -1604,20 +1621,26 @@
     expr += text;
     render();
   }
-  function insertFunction(name){ insert(name + "("); }
+  function insertFunction(name){
+    if(justEvaluated && lastResult !== null){ applyToResult(name + "(", ")"); return; }
+    insert(name + "(");
+  }
 
   function backspace(){
+    if(justEvaluated){ return; }
     resetRepeat();
     errorMsg = "";
-    if(justEvaluated){
-      justEvaluated = false;
-      expr = lastClosedExpr;
-      render();
-      return;
-    }
     var m = /(asin|acos|atan|sqrt|cbrt|sin|cos|tan|ln|log|abs|exp)\($/.exec(expr);
-    if(m){ expr = expr.slice(0, expr.length - m[0].length); }
-    else { expr = expr.slice(0, -1); }
+    var shortened = m ? expr.slice(0, expr.length - m[0].length) : expr.slice(0, -1);
+    if(lastResult !== null){
+      var base = wrapNegative(formatPlain(lastResult, false));
+      if(!shortened.startsWith(base) || shortened.length <= base.length){
+        restoreResult();
+        render();
+        return;
+      }
+    }
+    expr = shortened;
     if(expr === ""){ baseApprox = false; }
     render();
   }
@@ -1636,9 +1659,7 @@
     resetRepeat();
     errorMsg = "";
     if(justEvaluated && lastResult !== null){
-      lastResult = negVal(lastResult);
-      expr = wrapNegative(formatPlain(lastResult, false));
-      render();
+      applyToResult("-(", ")");
       return;
     }
     if(expr === ""){ expr = "-"; render(); return; }
@@ -1655,9 +1676,17 @@
   function applyPostfixAction(action){
     resetRepeat();
     errorMsg = "";
-    if(action === "pow10"){ insert("10^("); return; }
-    if(action === "expow"){ insert("e^("); return; }
-    startFreshIfNeeded("operator");
+    if(action === "pow10"){
+      if(justEvaluated && lastResult !== null){ applyToResult("10^(", ")"); }
+      else { insert("10^("); }
+      return;
+    }
+    if(action === "expow"){
+      if(justEvaluated && lastResult !== null){ applyToResult("e^(", ")"); }
+      else { insert("e^("); }
+      return;
+    }
+    beginContinuation("operator");
     if(!endsWithValue()){ render(); return; }
     if(action === "square"){ expr += "^2"; }
     else if(action === "reciprocal"){ expr += "^(-1)"; }
@@ -1699,16 +1728,19 @@
     try{
       var v = evaluateExpression(closed);
       var exact = v.ex && !baseApprox;
-      lastResult = finalizeVal(val(v.c, v.e, exact));
+      var result = finalizeVal(val(v.c, v.e, exact));
+      var plain = wrapNegative(formatPlain(result, false));
+      lastResult = result;
       lastExact = exact;
       lastClosedExpr = closed;
       lastExprDisplay = displayExpr(closed);
       detectRepeat(closed);
-      expr = wrapNegative(formatPlain(lastResult, false));
+      expr = plain;
       baseApprox = !exact;
       justEvaluated = true;
       errorMsg = "";
     }catch(e){
+      if(lastResult !== null){ restoreResult(); }
       errorMsg = e instanceof CalcError ? e.message : "Hibás kifejezés";
     }
     render();
@@ -1726,8 +1758,8 @@
         memory = finalizeVal(combined);
       } else if(action === "mr"){
         if(memory === null){ render(); return; }
+        if(!beginContinuation("value")){ return; }
         resetRepeat();
-        startFreshIfNeeded("value");
         var text = wrapNegative(formatPlain(memory, false));
         if(endsWithValue()){ expr += "*"; }
         expr += text;
@@ -1811,13 +1843,17 @@
     var text = pasteInput.value;
     if(!text.trim()){ return; }
     try{
+      var s = sanitizeInput(text);
+      if(justEvaluated && !/^[+\-*/^%!]/.test(s)){
+        throw new CalcError("Új számításhoz először nyomd meg az AC gombot");
+      }
       resetRepeat();
-      expr = sanitizeInput(text);
-      baseApprox = false;
+      if(lastResult !== null){ expr += s; }
+      else { expr = s; baseApprox = false; }
       justEvaluated = false;
       errorMsg = "";
-      pasteInput.value = "";
       equals();
+      if(!errorMsg){ pasteInput.value = ""; saveState(); }
     }catch(e){
       errorMsg = e instanceof CalcError ? e.message : "Hibás kifejezés";
       render();
@@ -1838,8 +1874,11 @@
     ev.preventDefault();
     try{
       var s = sanitizeInput(text);
-      var isValueStart = /^[0-9.πe(]/.test(s) || /^[a-z]+\(/.test(s);
-      startFreshIfNeeded(isValueStart ? "value" : "operator");
+      if(justEvaluated && !/^[+\-*/^%!]/.test(s)){
+        throw new CalcError("Új számításhoz először nyomd meg az AC gombot");
+      }
+      beginContinuation("operator");
+      resetRepeat();
       errorMsg = "";
       expr += s;
       render();
