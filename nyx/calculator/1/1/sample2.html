@@ -335,11 +335,40 @@
   @media (prefers-reduced-motion:reduce){
     button:active{transform:none}
   }
-  .display{position:sticky;top:env(safe-area-inset-top,0px);z-index:10;box-shadow:0 4px 12px rgba(0,0,0,.12);max-height:55dvh;overflow-y:auto;justify-content:flex-start;min-height:0}
-  .display-top,.main-line,.preview-line,.result-meta,.error-line{flex-shrink:0}
-  .main-line{max-height:30dvh}
-  .expr-line,.preview-line{max-height:10dvh}
-  @media(max-height:500px){.display{padding:6px 10px;max-height:50dvh}.main-line{font-size:28px;max-height:23dvh}.preview-line:empty{display:none}}
+  /* Keep the display and each of its scrollable rows stable while calculating. */
+  .display{
+    position:sticky;top:env(safe-area-inset-top,0px);z-index:10;
+    box-shadow:0 4px 12px rgba(0,0,0,.12);
+    height:clamp(168px,26vh,240px);
+    height:clamp(168px,26svh,240px);
+    min-height:0;max-height:none;min-width:0;overflow:hidden;
+    display:grid;
+    grid-template-columns:minmax(0,1fr);
+    grid-template-rows:28px minmax(0,1fr) 28px 22px;
+    grid-template-areas:"expression" "result" "preview" "status";
+    justify-content:stretch;align-content:stretch;
+  }
+  .display-top{grid-area:expression;min-height:0;min-width:0;overflow:hidden}
+  .expr-line{height:100%}
+  .main-line{grid-area:result}
+  .preview-line{grid-area:preview}
+  .result-meta,.error-line{grid-area:status;min-width:0;line-height:1.4}
+  .error-line{background:var(--card-2)}
+  .expr-line,.main-line,.preview-line,.result-meta,.error-line{
+    min-height:0;min-width:0;max-height:none;max-width:100%;
+    overflow-y:auto;overflow-x:hidden;
+    overflow-wrap:anywhere;overscroll-behavior:contain;
+    -webkit-overflow-scrolling:touch;
+  }
+  @media(max-height:500px){
+    .display{
+      padding:6px 10px;
+      height:clamp(130px,38vh,180px);
+      height:clamp(130px,38svh,180px);
+      grid-template-rows:24px minmax(0,1fr) 27px 22px;
+    }
+    .main-line{font-size:28px}
+  }
 </style>
 </head>
 <body>
