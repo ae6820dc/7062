@@ -1,0 +1,1449 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:,">
+<title>Könyvolvasó</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    -webkit-tap-highlight-color: transparent;
+  }
+  body[data-theme="light"] {
+    --bg: #e9ebee; --sheet: #ffffff; --ink: #202124; --muted: #5f6368;
+    --bar: #ffffff; --border: #dadce0; --hover: #f0f2f5;
+    --accent: #2456a6; --accent-ink: #ffffff;
+    --error-bg: #fdecea; --error-ink: #7a1f1a; --error-border: #f0b8b3;
+    --mark: #ffe58a;
+  }
+  body[data-theme="sepia"] {
+    --bg: #e3d5b8; --sheet: #f7f0dc; --ink: #3b2f23; --muted: #7a6a55;
+    --bar: #f3ead2; --border: #d8c9a3; --hover: #efe3c6;
+    --accent: #8a5a19; --accent-ink: #ffffff;
+    --error-bg: #fbe9e2; --error-ink: #7a2d1a; --error-border: #eab49f;
+    --mark: #ffd76b;
+  }
+  body[data-theme="dark"] {
+    --bg: #0e1013; --sheet: #17191d; --ink: #e3e6e8; --muted: #9aa0a6;
+    --bar: #17191d; --border: #2c3036; --hover: #22262c;
+    --accent: #8ab4f8; --accent-ink: #10233f;
+    --error-bg: #3a1d1a; --error-ink: #f2b8b5; --error-border: #6e3530;
+    --mark: #7a5c00;
+  }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  button:disabled { opacity: .35; cursor: default; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  [hidden] { display: none !important; }
+
+  #app { display: flex; flex-direction: column; height: 100dvh; }
+
+  /* ---------- top bar ---------- */
+  #topbar {
+    flex: none; display: flex; align-items: center; gap: 2px;
+    min-height: 56px; padding: 4px 8px;
+    background: var(--bar); border-bottom: 1px solid var(--border); z-index: 30;
+  }
+  .icon-btn {
+    flex: none; width: 42px; height: 42px; display: grid; place-items: center;
+    border: 0; border-radius: 10px; background: transparent;
+  }
+  .icon-btn:hover:not(:disabled) { background: var(--hover); }
+  .icon-btn svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  #settingsBtn { font-family: Georgia, "Times New Roman", serif; font-size: 18px; font-weight: 700; }
+  #bookHeading { flex: 1; min-width: 0; padding: 0 6px; }
+  #bookTitle { font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #chapterTitle { font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* ---------- reading area ---------- */
+  #reader { flex: 1; overflow-y: auto; overscroll-behavior: contain; }
+  #page {
+    max-width: 780px; margin: 26px auto 44px; padding: 50px 58px 58px;
+    background: var(--sheet); border-radius: 6px;
+    box-shadow: 0 1px 3px rgba(0,0,0,.18), 0 10px 32px rgba(0,0,0,.14);
+    min-height: calc(100% - 70px);
+  }
+  #content {
+    font-family: var(--reader-font, Georgia, "Times New Roman", serif);
+    font-size: var(--reader-size, 19px);
+    line-height: var(--reader-leading, 1.65);
+    overflow-wrap: break-word;
+  }
+  #content p { margin: 0 0 .95em; }
+  #content.justify p { text-align: justify; hyphens: auto; }
+  #content h1, #content h2, #content h3, #content h4, #content h5, #content h6 {
+    line-height: 1.3; margin: 1.4em 0 .7em; font-weight: 700;
+  }
+  #content h1 { font-size: 1.55em; }
+  #content h2 { font-size: 1.32em; }
+  #content h3 { font-size: 1.16em; }
+  #content h4, #content h5, #content h6 { font-size: 1em; }
+  #content > :first-child { margin-top: 0; }
+  #content a { color: var(--accent); text-decoration: none; }
+  #content a:hover { text-decoration: underline; }
+  #content img, #content svg { max-width: 100%; height: auto; }
+  #content img { display: block; margin: 1em auto; }
+  #content blockquote { margin: 1em 1.2em; font-style: italic; color: var(--muted); }
+  #content ul, #content ol { margin: 0 0 1em; padding-left: 1.5em; }
+  #content li { margin-bottom: .35em; }
+  #content table { max-width: 100%; border-collapse: collapse; font-size: .88em; margin: 1em 0; }
+  #content th, #content td { border: 1px solid var(--border); padding: .35em .55em; text-align: left; }
+  #content pre { white-space: pre-wrap; font-size: .85em; background: var(--hover); padding: .8em 1em; border-radius: 8px; }
+  #content hr { border: 0; border-top: 1px solid var(--border); margin: 2em 4em; }
+  #content mark.hl { background: var(--mark); color: inherit; border-radius: 2px; padding: 0 1px; }
+
+  #nextCard { margin-top: 52px; padding-top: 26px; border-top: 1px solid var(--border); text-align: center; }
+  #nextCard .next-label { font-size: 12.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
+  #nextCardBtn {
+    border: 1px solid var(--border); background: var(--hover); color: var(--ink);
+    border-radius: 12px; padding: 14px 22px; font-size: 16px; font-weight: 600; max-width: 100%;
+  }
+  #nextCardBtn:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* ---------- bottom bar ---------- */
+  #bottombar {
+    flex: none; position: relative; display: flex; align-items: center; gap: 8px;
+    background: var(--bar); border-top: 1px solid var(--border);
+    padding: 7px 10px calc(7px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+    z-index: 30;
+  }
+  #progressTrack { position: absolute; top: -1px; left: 0; right: 0; height: 3px; background: var(--border); }
+  #progressFill { height: 100%; width: 0; background: var(--accent); transition: width .15s linear; }
+  .nav-btn {
+    flex: none; min-height: 42px; padding: 0 16px; border-radius: 10px;
+    border: 1px solid var(--border); background: transparent; font-weight: 600; font-size: 15px;
+  }
+  .nav-btn:hover:not(:disabled) { background: var(--hover); }
+  #progressText { flex: 1; text-align: center; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* ---------- start screen ---------- */
+  #start { min-height: 100%; display: grid; place-items: center; padding: 24px 16px calc(24px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px))); }
+  .start-card {
+    width: 100%; max-width: 460px; text-align: center;
+    background: var(--sheet); border: 1px solid var(--border); border-radius: 18px;
+    padding: 44px 32px 30px; box-shadow: 0 10px 36px rgba(0,0,0,.13);
+  }
+  .start-icon {
+    width: 84px; height: 84px; margin: 0 auto 20px; border-radius: 50%;
+    background: var(--hover); display: grid; place-items: center; color: var(--accent);
+  }
+  .start-icon svg { width: 42px; height: 42px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .start-card h1 { margin: 0 0 8px; font-size: 28px; font-family: Georgia, "Times New Roman", serif; }
+  .start-card p { margin: 0 0 26px; color: var(--muted); font-size: 15.5px; }
+  .btn-primary {
+    display: inline-flex; align-items: center; gap: 9px;
+    background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 12px;
+    padding: 14px 24px; font-size: 16.5px; font-weight: 700; min-height: 50px;
+  }
+  .btn-primary svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+  .btn-secondary {
+    display: inline-flex; align-items: center; gap: 8px; margin-left: 8px;
+    background: transparent; color: var(--accent); border: 1px solid var(--border);
+    border-radius: 12px; padding: 13px 20px; font-size: 16px; font-weight: 600; min-height: 50px;
+  }
+  .btn-secondary:hover { background: var(--hover); }
+  .drop-hint { margin-top: 20px; font-size: 13.5px; color: var(--muted); }
+  .program-id { margin-top: 30px; font-size: 12px; letter-spacing: .04em; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+  /* ---------- drawer ---------- */
+  #scrim {
+    position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 50;
+    opacity: 0; pointer-events: none; transition: opacity .2s;
+  }
+  #scrim.open { opacity: 1; pointer-events: auto; }
+  #drawer {
+    position: fixed; top: 0; left: 0; bottom: 0; width: min(344px, 88vw); z-index: 60;
+    background: var(--bar); color: var(--ink); display: flex; flex-direction: column;
+    transform: translateX(-105%); visibility: hidden;
+    transition: transform .22s ease, visibility 0s linear .22s;
+    box-shadow: 8px 0 32px rgba(0,0,0,.25);
+    padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+  }
+  #drawer.open { transform: none; visibility: visible; transition: transform .22s ease; }
+  .drawer-head { display: flex; gap: 14px; padding: 18px 16px 14px; align-items: flex-start; }
+  #coverImg { width: 58px; height: 84px; object-fit: cover; border-radius: 4px; box-shadow: 0 2px 8px rgba(0,0,0,.3); flex: none; }
+  #coverPlaceholder {
+    width: 58px; height: 84px; border-radius: 4px; flex: none; padding: 5px;
+    background: var(--accent); color: var(--accent-ink); overflow-wrap: break-word;
+    font-family: Georgia, serif; font-size: 10px; font-weight: 700; line-height: 1.3;
+    display: flex; align-items: center; text-align: center; justify-content: center;
+    box-shadow: 0 2px 8px rgba(0,0,0,.3); overflow: hidden;
+  }
+  .drawer-meta { flex: 1; min-width: 0; padding-top: 2px; }
+  #drawerTitle { font-weight: 700; font-size: 16.5px; line-height: 1.3; }
+  #drawerAuthor { color: var(--muted); font-size: 14px; margin-top: 3px; }
+  #drawerInfo { color: var(--muted); font-size: 12.5px; margin-top: 7px; }
+  .tabs { display: flex; border-bottom: 1px solid var(--border); }
+  .tab {
+    flex: 1; padding: 12px 6px; min-height: 44px; background: none; border: 0;
+    border-bottom: 2px solid transparent; font-weight: 600; font-size: 15px; color: var(--muted);
+  }
+  .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+  .drawer-list { flex: 1; overflow-y: auto; padding: 8px; }
+  .toc-item {
+    display: block; width: 100%; text-align: left; background: none; border: 0;
+    padding: 11px 12px; min-height: 42px; border-radius: 9px; font-size: 15px; line-height: 1.35;
+  }
+  .toc-item:hover { background: var(--hover); }
+  .toc-item.active { background: var(--hover); color: var(--accent); font-weight: 700; }
+  .empty-note { color: var(--muted); font-size: 14px; text-align: center; padding: 26px 16px; }
+  #addBookmarkBtn {
+    margin: 4px 12px 12px; min-height: 46px; border-radius: 11px; font-weight: 700; font-size: 15px;
+    border: 1px solid var(--border); background: var(--hover); color: var(--ink);
+  }
+  .bookmark-item { display: flex; align-items: center; gap: 4px; }
+  .bookmark-item .toc-item { flex: 1; min-width: 0; }
+  .bookmark-item .bm-sub { display: block; font-size: 12.5px; color: var(--muted); font-weight: 400; margin-top: 2px; }
+  .drawer-foot { padding: 8px 16px 12px; font-size: 11.5px; color: var(--muted); letter-spacing: .04em; }
+
+  /* ---------- panels ---------- */
+  .panel {
+    position: fixed; top: 64px; right: 12px; z-index: 55;
+    width: min(344px, calc(100vw - 24px));
+    background: var(--bar); color: var(--ink); border: 1px solid var(--border);
+    border-radius: 16px; box-shadow: 0 16px 44px rgba(0,0,0,.28); padding: 18px;
+    max-height: calc(100dvh - 84px); overflow-y: auto;
+  }
+  .panel h2 { margin: 0 0 14px; font-size: 16px; }
+  .setting { margin-bottom: 18px; }
+  .setting-label { display: flex; justify-content: space-between; font-size: 14px; font-weight: 600; margin-bottom: 8px; }
+  .setting-label output { color: var(--muted); font-weight: 400; font-variant-numeric: tabular-nums; }
+  .setting input[type="range"] { width: 100%; min-height: 36px; accent-color: var(--accent); margin: 0; }
+  .segmented { display: flex; gap: 6px; }
+  .segmented button {
+    flex: 1; min-height: 44px; padding: 9px 6px; border-radius: 10px; font-size: 14.5px; font-weight: 600;
+    border: 1px solid var(--border); background: transparent; color: var(--ink);
+    display: flex; align-items: center; justify-content: center; gap: 7px;
+  }
+  .segmented button.active { border-color: var(--accent); background: var(--hover); color: var(--accent); }
+  .swatch { width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--border); flex: none; }
+  .panel .program-id { margin-top: 4px; text-align: center; }
+
+  #searchInput {
+    width: 100%; padding: 12px 14px; font-size: 16px; border-radius: 11px;
+    border: 1px solid var(--border); background: var(--sheet); color: var(--ink);
+  }
+  #searchMeta { font-size: 13px; color: var(--muted); margin: 10px 2px 4px; min-height: 16px; }
+  #searchResults { max-height: 52dvh; overflow-y: auto; margin: 4px -6px -6px; padding: 0 6px 6px; }
+  .search-result {
+    display: block; width: 100%; text-align: left; background: none; border: 0;
+    padding: 10px; border-radius: 10px; font-size: 14px; line-height: 1.45;
+  }
+  .search-result:hover { background: var(--hover); }
+  .search-result .sr-chapter { display: block; font-size: 12px; font-weight: 700; color: var(--accent); margin-bottom: 3px; }
+  .search-result mark { background: var(--mark); color: inherit; border-radius: 2px; }
+
+  /* ---------- error + drag ---------- */
+  #errorBanner {
+    position: fixed; top: 66px; left: 50%; transform: translateX(-50%); z-index: 70;
+    width: min(520px, calc(100vw - 24px));
+    display: flex; align-items: center; gap: 10px;
+    background: var(--error-bg); color: var(--error-ink); border: 1px solid var(--error-border);
+    border-radius: 12px; padding: 11px 14px; font-size: 14.5px; box-shadow: 0 10px 30px rgba(0,0,0,.22);
+  }
+  #errorBanner span { flex: 1; }
+  #errorBanner button { border: 0; background: none; font-size: 18px; line-height: 1; padding: 6px; color: inherit; }
+  #dropOverlay {
+    position: fixed; inset: 10px; z-index: 80; display: none; place-items: center;
+    border: 3px dashed var(--accent); border-radius: 20px;
+    background: color-mix(in srgb, var(--accent) 12%, transparent);
+    font-size: 21px; font-weight: 700; color: var(--accent); pointer-events: none;
+  }
+  body.dragging #dropOverlay { display: grid; }
+
+  @media (max-width: 700px) {
+    #page { margin: 0; border-radius: 0; box-shadow: none; padding: 26px 20px 44px; min-height: 100%; }
+    .nav-btn .nav-label { display: none; }
+    .nav-btn { padding: 0 18px; font-size: 19px; }
+    .start-card { padding: 36px 22px 26px; }
+    .btn-secondary { margin-left: 0; margin-top: 10px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #drawer, #scrim, #progressFill { transition: none; }
+  }
+  @media print {
+    #topbar, #bottombar, #drawer, #scrim, .panel, #nextCard { display: none !important; }
+    #reader { overflow: visible; }
+    #page { box-shadow: none; margin: 0; max-width: none; }
+  }
+</style>
+</head>
+<body data-theme="light">
+<div id="app">
+  <header id="topbar" hidden>
+    <button class="icon-btn" id="tocBtn" aria-label="Tartalomjegyzék" title="Tartalomjegyzék">
+      <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+    </button>
+    <div id="bookHeading">
+      <div id="bookTitle"></div>
+      <div id="chapterTitle"></div>
+    </div>
+    <button class="icon-btn" id="searchBtn" aria-label="Keresés a könyvben" title="Keresés">
+      <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg>
+    </button>
+    <button class="icon-btn" id="settingsBtn" aria-label="Olvasási beállítások" title="Beállítások">Aa</button>
+    <button class="icon-btn" id="openBtn" aria-label="Másik EPUB megnyitása" title="EPUB megnyitása">
+      <svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+    </button>
+  </header>
+
+  <main id="reader">
+    <section id="start">
+      <div class="start-card">
+        <div class="start-icon">
+          <svg viewBox="0 0 24 24"><path d="M12 6c-1.5-1.6-3.8-2.4-7-2.4v14.8c3.2 0 5.5.8 7 2.4 1.5-1.6 3.8-2.4 7-2.4V3.6c-3.2 0-5.5.8-7 2.4z"/><path d="M12 6v14.8"/></svg>
+        </div>
+        <h1>Mit olvassunk?</h1>
+        <p>EPUB-fájl megnyitása olvasáshoz.</p>
+        <button class="btn-primary" id="startOpenBtn">
+          <svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+          EPUB megnyitása
+        </button>
+        <button class="btn-secondary" id="demoBtn">Mintakönyv</button>
+        <div class="drop-hint">vagy húzd ide a fájlt</div>
+        <div class="program-id">Program ID : 9ce3964251c54c38</div>
+      </div>
+    </section>
+
+    <article id="page" hidden>
+      <div id="content" class="justify" lang="hu"></div>
+      <div id="nextCard" hidden>
+        <div class="next-label">Következő fejezet</div>
+        <button id="nextCardBtn"></button>
+      </div>
+    </article>
+  </main>
+
+  <footer id="bottombar" hidden>
+    <div id="progressTrack"><div id="progressFill"></div></div>
+    <button class="nav-btn" id="prevBtn" aria-label="Előző fejezet">‹<span class="nav-label"> Előző</span></button>
+    <div id="progressText"></div>
+    <button class="nav-btn" id="nextBtn" aria-label="Következő fejezet"><span class="nav-label">Következő </span>›</button>
+  </footer>
+</div>
+
+<div id="scrim"></div>
+<aside id="drawer" aria-label="Tartalom és könyvjelzők" inert>
+  <div class="drawer-head">
+    <img id="coverImg" alt="" hidden>
+    <div id="coverPlaceholder" hidden></div>
+    <div class="drawer-meta">
+      <div id="drawerTitle"></div>
+      <div id="drawerAuthor"></div>
+      <div id="drawerInfo"></div>
+    </div>
+    <button class="icon-btn" id="drawerCloseBtn" aria-label="Bezárás">
+      <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </div>
+  <div class="tabs" role="tablist">
+    <button class="tab active" id="tabToc" role="tab" aria-selected="true">Tartalom</button>
+    <button class="tab" id="tabBookmarks" role="tab" aria-selected="false">Könyvjelzők</button>
+  </div>
+  <div class="drawer-list" id="tocList"></div>
+  <div class="drawer-list" id="bookmarkList" hidden></div>
+  <button id="addBookmarkBtn" hidden>+ Könyvjelző ide</button>
+  <div class="drawer-foot">Program ID : 9ce3964251c54c38</div>
+</aside>
+
+<section class="panel" id="settingsPanel" hidden aria-label="Olvasási beállítások">
+  <h2>Olvasási beállítások</h2>
+  <div class="setting">
+    <div class="setting-label"><span>Betűméret</span><output id="fontSizeOut"></output></div>
+    <input type="range" id="fontSizeRange" min="15" max="30" step="1" aria-label="Betűméret">
+  </div>
+  <div class="setting">
+    <div class="setting-label"><span>Sortávolság</span><output id="leadingOut"></output></div>
+    <input type="range" id="leadingRange" min="1.3" max="2.1" step="0.05" aria-label="Sortávolság">
+  </div>
+  <div class="setting">
+    <div class="setting-label"><span>Téma</span></div>
+    <div class="segmented" id="themeSeg">
+      <button data-theme-value="light"><span class="swatch" style="background:#ffffff"></span>Világos</button>
+      <button data-theme-value="sepia"><span class="swatch" style="background:#f7f0dc"></span>Szépia</button>
+      <button data-theme-value="dark"><span class="swatch" style="background:#17191d"></span>Sötét</button>
+    </div>
+  </div>
+  <div class="setting">
+    <div class="setting-label"><span>Betűtípus</span></div>
+    <div class="segmented" id="fontSeg">
+      <button data-font-value="serif" style="font-family:Georgia,serif">Talpas</button>
+      <button data-font-value="sans">Talpatlan</button>
+    </div>
+  </div>
+  <div class="setting">
+    <div class="setting-label"><span>Sorkizárt szöveg</span></div>
+    <div class="segmented" id="justifySeg">
+      <button data-justify-value="on">Be</button>
+      <button data-justify-value="off">Ki</button>
+    </div>
+  </div>
+  <div class="program-id">Program ID : 9ce3964251c54c38</div>
+</section>
+
+<section class="panel" id="searchPanel" hidden aria-label="Keresés a könyvben">
+  <h2>Keresés a könyvben</h2>
+  <input type="search" id="searchInput" placeholder="Keresett szó vagy kifejezés…" autocomplete="off">
+  <div id="searchMeta"></div>
+  <div id="searchResults"></div>
+</section>
+
+<div id="errorBanner" hidden role="alert">
+  <span id="errorText"></span>
+  <button id="errorCloseBtn" aria-label="Bezárás">×</button>
+</div>
+<div id="dropOverlay">Engedd el az EPUB-fájlt</div>
+<input type="file" id="fileInput" accept=".epub,application/epub+zip" hidden>
+<script>
+'use strict';
+/* ================= helpers ================= */
+function $(id) { return document.getElementById(id); }
+function foldText(s) {
+  // Accent-insensitive folding, one output char per input char (index-safe).
+  var out = '';
+  for (var i = 0; i < s.length; i++) {
+    var ch = s[i].toLowerCase();
+    var base = ch.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    out += base.length ? base[0] : ch;
+  }
+  return out;
+}
+function dirOf(path) {
+  var i = path.lastIndexOf('/');
+  return i >= 0 ? path.slice(0, i + 1) : '';
+}
+function resolvePath(baseDir, href) {
+  var hash = href.indexOf('#');
+  var fragment = hash >= 0 ? href.slice(hash + 1) : '';
+  var path = hash >= 0 ? href.slice(0, hash) : href;
+  try { path = decodeURIComponent(path); } catch (e) { /* keep raw */ }
+  try { fragment = decodeURIComponent(fragment); } catch (e) { /* keep raw */ }
+  if (!path) return { path: '', fragment: fragment };
+  var joined = path.charAt(0) === '/' ? path.slice(1) : baseDir + path;
+  var parts = joined.split('/');
+  var out = [];
+  for (var i = 0; i < parts.length; i++) {
+    var p = parts[i];
+    if (p === '' || p === '.') continue;
+    if (p === '..') out.pop(); else out.push(p);
+  }
+  return { path: out.join('/'), fragment: fragment };
+}
+function mimeOf(path) {
+  var ext = (path.split('.').pop() || '').toLowerCase();
+  var map = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif',
+    webp: 'image/webp', svg: 'image/svg+xml', bmp: 'image/bmp', avif: 'image/avif' };
+  return map[ext] || 'application/octet-stream';
+}
+function elsByLocal(root, name) {
+  var all = root.getElementsByTagName('*');
+  var out = [];
+  for (var i = 0; i < all.length; i++) {
+    if (all[i].localName === name) out.push(all[i]);
+  }
+  return out;
+}
+function firstText(root, name) {
+  var els = elsByLocal(root, name);
+  return els.length ? (els[0].textContent || '').trim() : '';
+}
+
+/* ================= inflate (RFC 1951), no dependencies ================= */
+function inflate(data) {
+  var pos = 0, bitbuf = 0, bitcnt = 0;
+  function bits(n) {
+    while (bitcnt < n) { bitbuf |= data[pos++] << bitcnt; bitcnt += 8; }
+    var v = bitbuf & ((1 << n) - 1);
+    bitbuf >>>= n; bitcnt -= n;
+    return v;
+  }
+  function getByte() {
+    if (bitcnt >= 8) { var v = bitbuf & 255; bitbuf >>>= 8; bitcnt -= 8; return v; }
+    return data[pos++];
+  }
+  var out = new Uint8Array(Math.max(1024, data.length * 3));
+  var outLen = 0;
+  function ensure(n) {
+    if (outLen + n > out.length) {
+      var bigger = new Uint8Array(Math.max(out.length * 2, outLen + n));
+      bigger.set(out.subarray(0, outLen));
+      out = bigger;
+    }
+  }
+  function buildHuffman(lengths) {
+    var counts = new Array(16).fill(0);
+    for (var i = 0; i < lengths.length; i++) counts[lengths[i]]++;
+    counts[0] = 0;
+    var offs = new Array(16).fill(0);
+    for (var len = 1; len < 15; len++) offs[len + 1] = offs[len] + counts[len];
+    var symbols = new Array(lengths.length);
+    for (var s = 0; s < lengths.length; s++) {
+      if (lengths[s] !== 0) symbols[offs[lengths[s]]++] = s;
+    }
+    return { counts: counts, symbols: symbols };
+  }
+  function decode(h) {
+    var code = 0, first = 0, index = 0;
+    for (var len = 1; len <= 15; len++) {
+      code |= bits(1);
+      var count = h.counts[len];
+      if (code - count < first) return h.symbols[index + (code - first)];
+      index += count;
+      first = (first + count) << 1;
+      code <<= 1;
+    }
+    throw new Error('Hibás tömörített adat az EPUB-fájlban.');
+  }
+  var LEN_BASE = [3,4,5,6,7,8,9,10,11,13,15,17,19,23,27,31,35,43,51,59,67,83,99,115,131,163,195,227,258];
+  var LEN_EXTRA = [0,0,0,0,0,0,0,0,1,1,1,1,2,2,2,2,3,3,3,3,4,4,4,4,5,5,5,5,0];
+  var DIST_BASE = [1,2,3,4,5,7,9,13,17,25,33,49,65,97,129,193,257,385,513,769,1025,1537,2049,3073,4097,6145,8193,12289,16385,24577];
+  var DIST_EXTRA = [0,0,0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9,9,10,10,11,11,12,12,13,13];
+  var CLEN_ORDER = [16,17,18,0,8,7,9,6,10,5,11,4,12,3,13,2,14,1,15];
+  var finalBlock = false;
+  while (!finalBlock) {
+    finalBlock = bits(1) === 1;
+    var type = bits(2);
+    if (type === 0) {
+      var drop = bitcnt % 8;
+      if (drop) bits(drop);
+      var len = getByte() | (getByte() << 8);
+      getByte(); getByte();
+      ensure(len);
+      for (var i = 0; i < len; i++) out[outLen++] = getByte();
+    } else {
+      var litH, distH;
+      if (type === 1) {
+        var litLen = new Array(288);
+        for (var a = 0; a < 144; a++) litLen[a] = 8;
+        for (var b = 144; b < 256; b++) litLen[b] = 9;
+        for (var c = 256; c < 280; c++) litLen[c] = 7;
+        for (var d = 280; d < 288; d++) litLen[d] = 8;
+        litH = buildHuffman(litLen);
+        distH = buildHuffman(new Array(30).fill(5));
+      } else if (type === 2) {
+        var hlit = bits(5) + 257;
+        var hdist = bits(5) + 1;
+        var hclen = bits(4) + 4;
+        var clen = new Array(19).fill(0);
+        for (var e = 0; e < hclen; e++) clen[CLEN_ORDER[e]] = bits(3);
+        var clenH = buildHuffman(clen);
+        var lengths = new Array(hlit + hdist).fill(0);
+        var idx = 0;
+        while (idx < lengths.length) {
+          var sym = decode(clenH);
+          if (sym < 16) {
+            lengths[idx++] = sym;
+          } else if (sym === 16) {
+            var prev = lengths[idx - 1];
+            var rep = 3 + bits(2);
+            while (rep--) lengths[idx++] = prev;
+          } else if (sym === 17) {
+            var rep17 = 3 + bits(3);
+            while (rep17--) lengths[idx++] = 0;
+          } else {
+            var rep18 = 11 + bits(7);
+            while (rep18--) lengths[idx++] = 0;
+          }
+        }
+        litH = buildHuffman(lengths.slice(0, hlit));
+        distH = buildHuffman(lengths.slice(hlit));
+      } else {
+        throw new Error('Hibás tömörített adat az EPUB-fájlban.');
+      }
+      for (;;) {
+        var symbol = decode(litH);
+        if (symbol < 256) {
+          ensure(1); out[outLen++] = symbol;
+        } else if (symbol === 256) {
+          break;
+        } else {
+          var li = symbol - 257;
+          var length = LEN_BASE[li] + (LEN_EXTRA[li] ? bits(LEN_EXTRA[li]) : 0);
+          var dsym = decode(distH);
+          var dist = DIST_BASE[dsym] + (DIST_EXTRA[dsym] ? bits(DIST_EXTRA[dsym]) : 0);
+          ensure(length);
+          var start = outLen - dist;
+          for (var k = 0; k < length; k++) out[outLen++] = out[start + k];
+        }
+      }
+    }
+  }
+  return out.subarray(0, outLen);
+}
+
+/* ================= ZIP reader ================= */
+function parseZip(buffer) {
+  var bytes = new Uint8Array(buffer);
+  var view = new DataView(buffer);
+  var eocd = -1;
+  var minPos = Math.max(0, bytes.length - 22 - 65535);
+  for (var i = bytes.length - 22; i >= minPos; i--) {
+    if (view.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  }
+  if (eocd < 0) throw new Error('Ez nem érvényes EPUB-fájl (nem ZIP-archívum).');
+  var count = view.getUint16(eocd + 10, true);
+  var cdOffset = view.getUint32(eocd + 16, true);
+  var decoder = new TextDecoder('utf-8');
+  var entries = new Map();
+  var p = cdOffset;
+  for (var n = 0; n < count; n++) {
+    if (p + 46 > bytes.length || view.getUint32(p, true) !== 0x02014b50) break;
+    var method = view.getUint16(p + 10, true);
+    var compSize = view.getUint32(p + 20, true);
+    var uncompSize = view.getUint32(p + 24, true);
+    var nameLen = view.getUint16(p + 28, true);
+    var extraLen = view.getUint16(p + 30, true);
+    var commentLen = view.getUint16(p + 32, true);
+    var localOffset = view.getUint32(p + 42, true);
+    var name = decoder.decode(bytes.subarray(p + 46, p + 46 + nameLen)).replace(/\\/g, '/');
+    // ZIP64 extra field, when sizes/offset overflow 32 bits.
+    if (compSize === 0xffffffff || uncompSize === 0xffffffff || localOffset === 0xffffffff) {
+      var ep = p + 46 + nameLen;
+      var eEnd = ep + extraLen;
+      while (ep + 4 <= eEnd) {
+        var tag = view.getUint16(ep, true);
+        var size = view.getUint16(ep + 2, true);
+        if (tag === 0x0001) {
+          var q = ep + 4;
+          if (uncompSize === 0xffffffff) { uncompSize = Number(view.getBigUint64(q, true)); q += 8; }
+          if (compSize === 0xffffffff) { compSize = Number(view.getBigUint64(q, true)); q += 8; }
+          if (localOffset === 0xffffffff) { localOffset = Number(view.getBigUint64(q, true)); q += 8; }
+        }
+        ep += 4 + size;
+      }
+    }
+    if (localOffset + 30 <= bytes.length && view.getUint32(localOffset, true) === 0x04034b50) {
+      var lNameLen = view.getUint16(localOffset + 26, true);
+      var lExtraLen = view.getUint16(localOffset + 28, true);
+      var dataStart = localOffset + 30 + lNameLen + lExtraLen;
+      entries.set(name, {
+        method: method,
+        data: bytes.subarray(dataStart, dataStart + compSize),
+        size: uncompSize
+      });
+    }
+    p += 46 + nameLen + extraLen + commentLen;
+  }
+  if (!entries.size) throw new Error('Üres vagy sérült EPUB-fájl.');
+  return entries;
+}
+
+async function decompressEntry(entry) {
+  if (entry.method === 0) return entry.data.slice();
+  if (entry.method !== 8) throw new Error('Nem támogatott tömörítés az EPUB-fájlban.');
+  if (typeof DecompressionStream !== 'undefined') {
+    try {
+      var ds = new DecompressionStream('deflate-raw');
+      var writer = ds.writable.getWriter();
+      writer.write(entry.data);
+      writer.close();
+      var reader = ds.readable.getReader();
+      var chunks = [];
+      var total = 0;
+      for (;;) {
+        var res = await reader.read();
+        if (res.done) break;
+        chunks.push(res.value);
+        total += res.value.length;
+      }
+      var out = new Uint8Array(total);
+      var off = 0;
+      for (var i = 0; i < chunks.length; i++) { out.set(chunks[i], off); off += chunks[i].length; }
+      return out;
+    } catch (e) { /* fall through to the built-in inflate */ }
+  }
+  return inflate(entry.data);
+}
+
+/* ================= EPUB parser ================= */
+async function parseEpub(file) {
+  var buffer = await file.arrayBuffer();
+  var entries = parseZip(buffer);
+  var lowerMap = new Map();
+  entries.forEach(function (v, k) { lowerMap.set(k.toLowerCase(), k); });
+  function entryFor(path) {
+    if (entries.has(path)) return entries.get(path);
+    var real = lowerMap.get(path.toLowerCase());
+    return real ? entries.get(real) : null;
+  }
+  var textCache = new Map();
+  async function textOf(path) {
+    if (textCache.has(path)) return textCache.get(path);
+    var entry = entryFor(path);
+    if (!entry) throw new Error('Hiányzó fájl az EPUB-ben: ' + path);
+    var bytes = await decompressEntry(entry);
+    var text = new TextDecoder('utf-8').decode(bytes);
+    textCache.set(path, text);
+    return text;
+  }
+  var parser = new DOMParser();
+  function xmlOf(text) { return parser.parseFromString(text, 'application/xml'); }
+
+  var containerPath = entryFor('META-INF/container.xml') ? 'META-INF/container.xml' : null;
+  if (!containerPath) throw new Error('Ez nem érvényes EPUB-fájl (hiányzik a container.xml).');
+  var container = xmlOf(await textOf(containerPath));
+  var rootfiles = elsByLocal(container, 'rootfile');
+  if (!rootfiles.length) throw new Error('Ez nem érvényes EPUB-fájl (nincs tartalomjegyzék-fájl).');
+  var opfPath = rootfiles[0].getAttribute('full-path');
+  var opfDir = dirOf(opfPath);
+  var opf = xmlOf(await textOf(opfPath));
+
+  var title = firstText(opf, 'title') || file.name.replace(/\.epub$/i, '');
+  var author = firstText(opf, 'creator');
+
+  var manifest = new Map();
+  elsByLocal(opf, 'item').forEach(function (item) {
+    var id = item.getAttribute('id');
+    var href = item.getAttribute('href') || '';
+    manifest.set(id, {
+      id: id,
+      href: resolvePath(opfDir, href).path,
+      mediaType: item.getAttribute('media-type') || '',
+      properties: item.getAttribute('properties') || ''
+    });
+  });
+
+  var spineEls = elsByLocal(opf, 'spine');
+  var tocId = spineEls.length ? spineEls[0].getAttribute('toc') : null;
+  var chapters = [];
+  elsByLocal(opf, 'itemref').forEach(function (ref) {
+    var item = manifest.get(ref.getAttribute('idref'));
+    if (item && item.href) chapters.push({ href: item.href, label: '' });
+  });
+  if (!chapters.length) throw new Error('A könyvben nem található olvasható fejezet.');
+  var chapterIndexByHref = new Map();
+  chapters.forEach(function (ch, i) {
+    if (!chapterIndexByHref.has(ch.href)) chapterIndexByHref.set(ch.href, i);
+    var low = ch.href.toLowerCase();
+    if (!chapterIndexByHref.has(low)) chapterIndexByHref.set(low, i);
+  });
+  function chapterIndexFor(path) {
+    if (chapterIndexByHref.has(path)) return chapterIndexByHref.get(path);
+    var low = path.toLowerCase();
+    return chapterIndexByHref.has(low) ? chapterIndexByHref.get(low) : -1;
+  }
+
+  // Cover image.
+  var coverPath = '';
+  manifest.forEach(function (item) {
+    if (!coverPath && item.properties.split(/\s+/).indexOf('cover-image') >= 0) coverPath = item.href;
+  });
+  if (!coverPath) {
+    elsByLocal(opf, 'meta').forEach(function (meta) {
+      if (!coverPath && meta.getAttribute('name') === 'cover') {
+        var item = manifest.get(meta.getAttribute('content'));
+        if (item) coverPath = item.href;
+      }
+    });
+  }
+  if (!coverPath) {
+    manifest.forEach(function (item) {
+      if (!coverPath && /cover/i.test(item.id) && item.mediaType.indexOf('image/') === 0) coverPath = item.href;
+    });
+  }
+
+  // Table of contents: EPUB 3 nav document, else EPUB 2 NCX.
+  var toc = [];
+  var navItem = null, ncxItem = null;
+  manifest.forEach(function (item) {
+    if (item.properties.split(/\s+/).indexOf('nav') >= 0) navItem = item;
+    if (item.mediaType === 'application/x-dtbncx+xml') ncxItem = item;
+  });
+  if (tocId && manifest.has(tocId)) ncxItem = manifest.get(tocId);
+
+  if (navItem) {
+    try {
+      var navText = await textOf(navItem.href);
+      var navDoc = parser.parseFromString(navText, 'application/xhtml+xml');
+      if (!navDoc.body || navDoc.querySelector('parsererror')) {
+        navDoc = parser.parseFromString(navText, 'text/html');
+      }
+      var navs = elsByLocal(navDoc, 'nav');
+      var tocNav = null;
+      navs.forEach(function (nav) {
+        var type = nav.getAttribute('epub:type') || nav.getAttributeNS('http://www.idpf.org/2007/ops', 'type') || '';
+        if (type.indexOf('toc') >= 0) tocNav = nav;
+      });
+      if (!tocNav && navs.length) tocNav = navs[0];
+      if (tocNav) {
+        var walkList = function (listEl, depth) {
+          for (var i = 0; i < listEl.children.length; i++) {
+            var li = listEl.children[i];
+            if (li.localName !== 'li') continue;
+            var link = null, subList = null;
+            for (var j = 0; j < li.children.length; j++) {
+              if (li.children[j].localName === 'a' && !link) link = li.children[j];
+              if (li.children[j].localName === 'ol' || li.children[j].localName === 'ul') subList = li.children[j];
+            }
+            if (link) {
+              var r = resolvePath(dirOf(navItem.href), link.getAttribute('href') || '');
+              var ci = chapterIndexFor(r.path);
+              var label = (link.textContent || '').trim().replace(/\s+/g, ' ');
+              if (ci >= 0 && label) toc.push({ label: label, chapter: ci, fragment: r.fragment, depth: depth });
+            }
+            if (subList) walkList(subList, depth + 1);
+          }
+        };
+        var topLists = elsByLocal(tocNav, 'ol');
+        if (topLists.length) walkList(topLists[0], 0);
+      }
+    } catch (e) { toc = []; }
+  }
+  if (!toc.length && ncxItem) {
+    try {
+      var ncxText = await textOf(ncxItem.href);
+      var ncxDoc = xmlOf(ncxText);
+      if (ncxDoc.querySelector('parsererror')) {
+        ncxDoc = parser.parseFromString(ncxText, 'text/html');
+      }
+      var walkPoints = function (parent, depth) {
+        for (var i = 0; i < parent.children.length; i++) {
+          var point = parent.children[i];
+          if (point.localName !== 'navPoint') continue;
+          var label = firstText(point, 'text');
+          var contents = elsByLocal(point, 'content');
+          var src = contents.length ? (contents[0].getAttribute('src') || '') : '';
+          var r = resolvePath(dirOf(ncxItem.href), src);
+          var ci = chapterIndexFor(r.path);
+          if (ci >= 0 && label) toc.push({ label: label, chapter: ci, fragment: r.fragment, depth: depth });
+          walkPoints(point, depth + 1);
+        }
+      };
+      var navMaps = elsByLocal(ncxDoc, 'navMap');
+      if (navMaps.length) walkPoints(navMaps[0], 0);
+    } catch (e) { toc = []; }
+  }
+  toc.forEach(function (item) {
+    if (!chapters[item.chapter].label) chapters[item.chapter].label = item.label;
+  });
+  chapters.forEach(function (ch, i) {
+    if (!ch.label) ch.label = (i + 1) + '. fejezet';
+  });
+
+  var blobCache = new Map();
+  return {
+    title: title,
+    author: author,
+    chapters: chapters,
+    toc: toc.length ? toc : chapters.map(function (ch, i) {
+      return { label: ch.label, chapter: i, fragment: '', depth: 0 };
+    }),
+    chapterIndexFor: chapterIndexFor,
+    chapterHtml: function (i) { return textOf(chapters[i].href); },
+    coverUrl: async function () {
+      if (!coverPath) return '';
+      var entry = entryFor(coverPath);
+      if (!entry) return '';
+      var bytes = await decompressEntry(entry);
+      return URL.createObjectURL(new Blob([bytes], { type: mimeOf(coverPath) }));
+    },
+    imageUrl: async function (path) {
+      if (blobCache.has(path)) return blobCache.get(path);
+      var entry = entryFor(path);
+      if (!entry) return '';
+      var bytes = await decompressEntry(entry);
+      var url = URL.createObjectURL(new Blob([bytes], { type: mimeOf(path) }));
+      blobCache.set(path, url);
+      return url;
+    },
+    revoke: function () {
+      blobCache.forEach(function (url) { URL.revokeObjectURL(url); });
+      blobCache.clear();
+    }
+  };
+}
+</script>
+<script>
+'use strict';
+/* ================= state ================= */
+var book = null;
+var currentChapter = 0;
+var bookmarks = [];
+var searchTexts = null;
+var settings = {
+  fontSize: 19,
+  leading: 1.65,
+  theme: (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light',
+  font: 'serif',
+  justify: false
+};
+var readerEl = $('reader'), contentEl = $('content');
+
+/* ================= demo book ================= */
+function demoBook() {
+  var chapters = [
+    { label: '1. fejezet – A polc', html:
+      '<h2>1. fejezet</h2><h3>A polc</h3>' +
+      '<p>A könyvespolc a szoba legcsendesebb bútora volt, mégis ő tudta a legtöbb történetet. Reggelente, amikor a fény végigfutott a gerinceken, a címek úgy villantak fel, mintha mindegyik könyv egyszerre akarna megszólalni: engem olvass, engem olvass.</p>' +
+      '<p>Edvárd azonban nem kapkodott. A jó olvasó tudja, hogy a könyv nem versenyfutás: a lapok megvárják az embert, akár este, akár hajnalban tér vissza hozzájuk. Kivett hát egy kötetet, amelynek borítója már kissé megkopott a sok kézbe vételtől, és leült az ablak mellé.</p>' +
+      '<blockquote>„A könyv az egyetlen hely, ahol az idő nem siet sehová.”</blockquote>' +
+      '<p>Odakint lassan ébredt a város. Valahol egy villamos csilingelt, a szomszéd kávét főzött, és a macska a párkányon úgy tett, mintha ő is olvasna. A betűk közben sorokká, a sorok oldalakká, az oldalak pedig egy másik világgá álltak össze.</p>' +
+      '<p>Ez a mintakönyv azért készült, hogy kipróbálhasd az olvasót: lapozz a fejezetek között, állítsd nagyobbra a betűt, válts szépia vagy sötét témára, és keress rá egy szóra a könyvben. Ha mindez működik, a saját EPUB-fájljaid is otthonra lelnek itt.</p>' },
+    { label: '2. fejezet – A jelzőszalag', html:
+      '<h2>2. fejezet</h2><h3>A jelzőszalag</h3>' +
+      '<p>Minden könyvben lakik egy jelzőszalag, még akkor is, ha senki nem tette bele. Ez az a pont, ahová az olvasó legutóbb eljutott, és ahonnan a történet türelmesen folytatódik, mintha csak egy pillanatra hallgatott volna el.</p>' +
+      '<p>A régi olvasók ceruzával jelöltek, a még régebbiek szárított virágot tettek a lapok közé. Ma elég egy könyvjelző gomb: a tartalomjegyzék melletti fülön bármikor elteheted, hol tartasz, és egy érintéssel vissza is ugorhatsz oda.</p>' +
+      '<ul><li>Nyisd meg a tartalomjegyzéket a bal felső gombbal.</li>' +
+      '<li>A Könyvjelzők fülön tedd el a jelenlegi helyet.</li>' +
+      '<li>Kereséssel bármelyik szóra rátalálsz a könyvben.</li></ul>' +
+      '<p>A jelzőszalag titka nem az, hogy megmutatja, hol jártál, hanem hogy emlékeztet: a történet folytatódik, és a következő oldal már vár rád.</p>' },
+    { label: '3. fejezet – Este, lámpafénynél', html:
+      '<h2>3. fejezet</h2><h3>Este, lámpafénynél</h3>' +
+      '<p>Este a könyv másképp szól. A lámpa fénykörében a betűk melegebbek, a mondatok lassabbak, és az ember észre sem veszi, hogy már a harmadik fejezetnél jár. Ilyenkor jó a szépia téma, éjszaka pedig a sötét, hogy a szem se fáradjon.</p>' +
+      '<p>Amikor végül becsukta a könyvet, a szoba ugyanaz volt, mint reggel: polc, ablak, macska. Csak ő lett egy történettel gazdagabb. A könyvolvasó pedig csendben várta a következő könyvet – akár a tiédet is.</p>' +
+      '<p style="text-align:center">✦</p>' +
+      '<p style="text-align:center"><em>Vége a mintakönyvnek.</em></p>' }
+  ];
+  return {
+    title: 'A könyvolvasó próbája',
+    author: 'Nyx',
+    chapters: chapters.map(function (c) { return { href: '', label: c.label }; }),
+    toc: chapters.map(function (c, i) { return { label: c.label, chapter: i, fragment: '', depth: 0 }; }),
+    chapterIndexFor: function () { return -1; },
+    chapterHtml: function (i) { return Promise.resolve(chapters[i].html); },
+    coverUrl: function () { return Promise.resolve(''); },
+    imageUrl: function () { return Promise.resolve(''); },
+    revoke: function () {}
+  };
+}
+
+/* ================= settings ================= */
+function applySettings() {
+  document.body.dataset.theme = settings.theme;
+  document.documentElement.style.setProperty('--reader-size', settings.fontSize + 'px');
+  document.documentElement.style.setProperty('--reader-leading', settings.leading);
+  document.documentElement.style.setProperty('--reader-font',
+    settings.font === 'serif' ? 'Georgia, "Times New Roman", serif'
+                              : 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif');
+  contentEl.classList.toggle('justify', settings.justify);
+  $('fontSizeRange').value = settings.fontSize;
+  $('fontSizeOut').textContent = settings.fontSize + ' px';
+  $('leadingRange').value = settings.leading;
+  $('leadingOut').textContent = Number(settings.leading).toFixed(2).replace('.', ',');
+  document.querySelectorAll('#themeSeg button').forEach(function (b) {
+    b.classList.toggle('active', b.dataset.themeValue === settings.theme);
+  });
+  document.querySelectorAll('#fontSeg button').forEach(function (b) {
+    b.classList.toggle('active', b.dataset.fontValue === settings.font);
+  });
+  document.querySelectorAll('#justifySeg button').forEach(function (b) {
+    b.classList.toggle('active', (b.dataset.justifyValue === 'on') === settings.justify);
+  });
+}
+
+/* ================= error banner ================= */
+var errorTimer = null;
+function showError(message) {
+  $('errorText').textContent = message;
+  $('errorBanner').hidden = false;
+  clearTimeout(errorTimer);
+  errorTimer = setTimeout(function () { $('errorBanner').hidden = true; }, 7000);
+}
+$('errorCloseBtn').addEventListener('click', function () { $('errorBanner').hidden = true; });
+
+/* ================= rendering a chapter ================= */
+var REMOVE_TAGS = { script: 1, style: 1, link: 1, meta: 1, title: 1, iframe: 1, object: 1,
+  embed: 1, form: 1, input: 1, button: 1, select: 1, textarea: 1, base: 1, noscript: 1, audio: 1, video: 1 };
+
+async function renderChapter(index, opts) {
+  opts = opts || {};
+  if (!book || index < 0 || index >= book.chapters.length) return;
+  currentChapter = index;
+  var chapter = book.chapters[index];
+  var html = await book.chapterHtml(index);
+  var doc = new DOMParser().parseFromString(html, 'application/xhtml+xml');
+  if (!doc.body || doc.querySelector('parsererror')) {
+    doc = new DOMParser().parseFromString(html, 'text/html');
+  }
+  contentEl.innerHTML = '';
+  var imported = document.importNode(doc.body, true);
+  while (imported.firstChild) contentEl.appendChild(imported.firstChild);
+
+  var baseDir = dirOf(chapter.href);
+  var imageJobs = [];
+  var elements = contentEl.querySelectorAll('*');
+  var toRemove = [];
+  elements.forEach(function (el) {
+    var tag = el.localName ? el.localName.toLowerCase() : '';
+    if (REMOVE_TAGS[tag]) { toRemove.push(el); return; }
+    // Strip event handlers and keep only text alignment from inline styles.
+    var attrs = Array.prototype.slice.call(el.attributes || []);
+    attrs.forEach(function (attr) {
+      var name = attr.name.toLowerCase();
+      if (name.indexOf('on') === 0 || name === 'srcset' || name === 'poster' || name === 'background') {
+        el.removeAttribute(attr.name);
+      }
+      else if (name === 'style') {
+        var m = /text-align\s*:\s*([a-z]+)/i.exec(attr.value);
+        if (m) el.setAttribute('style', 'text-align:' + m[1]);
+        else el.removeAttribute('style');
+      }
+    });
+    if (tag === 'img' || tag === 'source') {
+      var src = el.getAttribute('src') || '';
+      if (src && /^(data:|blob:)/i.test(src)) {
+        /* embedded image: keep */
+      } else if (src && !/^(https?:)?\/\//i.test(src)) {
+        var imgPath = resolvePath(baseDir, src).path;
+        el.removeAttribute('src');
+        imageJobs.push(book.imageUrl(imgPath).then(function (url) {
+          if (url) el.setAttribute('src', url);
+        }));
+      } else if (src) {
+        el.removeAttribute('src'); // never load remote images from a book
+      }
+      if (tag === 'img') el.setAttribute('loading', 'lazy');
+    }
+    if (tag === 'image' || tag === 'use') { // SVG references
+      var href = el.getAttribute('href') || el.getAttribute('xlink:href') || '';
+      if (href && href.charAt(0) === '#') {
+        /* same-document reference: keep */
+      } else if (href && /^(data:|blob:)/i.test(href)) {
+        /* embedded: keep */
+      } else if (href && tag === 'image' && !/^(https?:)?\/\//i.test(href)) {
+        var svgPath = resolvePath(baseDir, href).path;
+        el.removeAttribute('href');
+        el.removeAttribute('xlink:href');
+        imageJobs.push(book.imageUrl(svgPath).then(function (url) {
+          if (url) { el.setAttribute('href', url); el.setAttribute('xlink:href', url); }
+        }));
+      } else if (href) {
+        el.removeAttribute('href'); // never load remote SVG references
+        el.removeAttribute('xlink:href');
+      }
+    }
+    if (tag === 'a') {
+      var linkHref = el.getAttribute('href') || '';
+      if (/^https?:/i.test(linkHref)) {
+        el.setAttribute('target', '_blank');
+        el.setAttribute('rel', 'noopener noreferrer');
+      } else if (/^(mailto:|tel:)/i.test(linkHref)) {
+        /* keep as-is */
+      } else if (linkHref) {
+        var r = resolvePath(baseDir, linkHref);
+        var target = r.path ? book.chapterIndexFor(r.path) : index;
+        if (target >= 0) {
+          el.setAttribute('href', '#');
+          el.setAttribute('data-chapter', String(target));
+          el.setAttribute('data-fragment', r.fragment || '');
+        } else {
+          el.removeAttribute('href');
+        }
+      }
+    }
+  });
+  toRemove.forEach(function (el) { el.remove(); });
+  await Promise.all(imageJobs);
+
+  // Chapter label from its first heading when the TOC had none.
+  if (/^\d+\. fejezet$/.test(chapter.label)) {
+    var heading = contentEl.querySelector('h1, h2, h3');
+    if (heading && heading.textContent.trim()) {
+      chapter.label = heading.textContent.trim().replace(/\s+/g, ' ');
+    }
+  }
+
+  $('chapterTitle').textContent = chapter.label;
+  $('prevBtn').disabled = index === 0;
+  $('nextBtn').disabled = index === book.chapters.length - 1;
+  var nextCard = $('nextCard');
+  if (index < book.chapters.length - 1) {
+    nextCard.hidden = false;
+    $('nextCardBtn').textContent = book.chapters[index + 1].label + ' ›';
+  } else {
+    nextCard.hidden = true;
+  }
+  document.querySelectorAll('#tocList .toc-item').forEach(function (item) {
+    item.classList.toggle('active', Number(item.dataset.chapter) === index);
+  });
+
+  requestAnimationFrame(function () {
+    if (opts.highlight) {
+      if (highlightInPage(opts.highlight.query, opts.highlight.occurrence)) { updateProgress(); return; }
+    }
+    if (opts.fragment) {
+      var targetEl = contentEl.querySelector('[id="' + CSS.escape(opts.fragment) + '"]') ||
+                     contentEl.querySelector('a[name="' + CSS.escape(opts.fragment) + '"]');
+      if (targetEl) {
+        readerEl.scrollTop += targetEl.getBoundingClientRect().top - readerEl.getBoundingClientRect().top - 16;
+        updateProgress();
+        return;
+      }
+    }
+    var max = readerEl.scrollHeight - readerEl.clientHeight;
+    readerEl.scrollTop = opts.ratio ? opts.ratio * Math.max(0, max) : 0;
+    updateProgress();
+  });
+}
+
+function scrollRatio() {
+  var max = readerEl.scrollHeight - readerEl.clientHeight;
+  return max > 0 ? Math.min(1, Math.max(0, readerEl.scrollTop / max)) : 0;
+}
+function updateProgress() {
+  if (!book) return;
+  var ratio = scrollRatio();
+  var overall = (currentChapter + ratio) / book.chapters.length;
+  $('progressFill').style.width = (overall * 100).toFixed(1) + '%';
+  $('progressText').textContent =
+    (currentChapter + 1) + ' / ' + book.chapters.length + ' fejezet · ' + Math.round(overall * 100) + '%';
+}
+readerEl.addEventListener('scroll', function () { updateProgress(); }, { passive: true });
+
+contentEl.addEventListener('click', function (event) {
+  var link = event.target.closest ? event.target.closest('a[data-chapter]') : null;
+  if (!link) return;
+  event.preventDefault();
+  renderChapter(Number(link.getAttribute('data-chapter')), { fragment: link.getAttribute('data-fragment') || '' });
+});
+
+/* ================= highlight a search hit ================= */
+function highlightInPage(query, occurrence) {
+  var foldedQuery = foldText(query);
+  var walker = document.createTreeWalker(contentEl, NodeFilter.SHOW_TEXT);
+  var seen = 0;
+  var node;
+  while ((node = walker.nextNode())) {
+    var folded = foldText(node.nodeValue);
+    var from = 0;
+    for (;;) {
+      var at = folded.indexOf(foldedQuery, from);
+      if (at < 0) break;
+      if (seen === occurrence) {
+        var range = document.createRange();
+        range.setStart(node, at);
+        range.setEnd(node, at + query.length);
+        var mark = document.createElement('mark');
+        mark.className = 'hl';
+        try { range.surroundContents(mark); } catch (e) { return false; }
+        var top = mark.getBoundingClientRect().top - readerEl.getBoundingClientRect().top;
+        readerEl.scrollTop += top - readerEl.clientHeight / 3;
+        return true;
+      }
+      seen++;
+      from = at + Math.max(1, foldedQuery.length);
+    }
+  }
+  return false;
+}
+
+/* ================= opening a book ================= */
+async function openBook(newBook) {
+  if (book && book.revoke) book.revoke();
+  book = newBook;
+  bookmarks = [];
+  searchTexts = null;
+  $('searchInput').value = '';
+  $('searchResults').innerHTML = '';
+  $('searchMeta').textContent = '';
+  $('start').hidden = true;
+  $('page').hidden = false;
+  $('topbar').hidden = false;
+  $('bottombar').hidden = false;
+  document.title = book.title + ' – Könyvolvasó';
+  $('bookTitle').textContent = book.title;
+  $('drawerTitle').textContent = book.title;
+  $('drawerAuthor').textContent = book.author || '';
+  $('drawerInfo').textContent = book.chapters.length + ' fejezet';
+  buildToc();
+  buildBookmarks();
+  var cover = await book.coverUrl();
+  if (cover) {
+    $('coverImg').src = cover;
+    $('coverImg').hidden = false;
+    $('coverPlaceholder').hidden = true;
+  } else {
+    $('coverImg').hidden = true;
+    $('coverPlaceholder').hidden = false;
+    $('coverPlaceholder').textContent = book.title;
+    var longestWord = book.title.split(/\s+/).reduce(function (m, w) { return Math.max(m, w.length); }, 0);
+    $('coverPlaceholder').style.fontSize = longestWord > 12 ? '8px' : (longestWord > 9 ? '9px' : '10px');
+  }
+  await renderChapter(0);
+}
+
+var opening = false;
+async function openFile(file) {
+  if (!file || opening) return;
+  if (!/\.epub$/i.test(file.name)) {
+    showError('Csak EPUB-fájl nyitható meg. (' + file.name + ')');
+    return;
+  }
+  opening = true;
+  $('startOpenBtn').textContent = 'Megnyitás…';
+  try {
+    var parsed = await parseEpub(file);
+    await openBook(parsed);
+  } catch (e) {
+    showError(e && e.message ? e.message : 'Nem sikerült megnyitni a fájlt.');
+  } finally {
+    opening = false;
+    $('startOpenBtn').innerHTML =
+      '<svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg> EPUB megnyitása';
+  }
+}
+
+$('fileInput').addEventListener('change', function (event) {
+  openFile(event.target.files[0]);
+  event.target.value = '';
+});
+function pickFile() { $('fileInput').click(); }
+$('startOpenBtn').addEventListener('click', pickFile);
+$('openBtn').addEventListener('click', pickFile);
+$('demoBtn').addEventListener('click', function () { openBook(demoBook()); });
+
+var dragDepth = 0;
+window.addEventListener('dragenter', function (e) {
+  e.preventDefault();
+  dragDepth++;
+  document.body.classList.add('dragging');
+});
+window.addEventListener('dragleave', function (e) {
+  e.preventDefault();
+  if (--dragDepth <= 0) { dragDepth = 0; document.body.classList.remove('dragging'); }
+});
+window.addEventListener('dragover', function (e) { e.preventDefault(); });
+window.addEventListener('drop', function (e) {
+  e.preventDefault();
+  dragDepth = 0;
+  document.body.classList.remove('dragging');
+  if (e.dataTransfer && e.dataTransfer.files.length) openFile(e.dataTransfer.files[0]);
+});
+
+/* ================= drawer: TOC + bookmarks ================= */
+function buildToc() {
+  var list = $('tocList');
+  list.innerHTML = '';
+  book.toc.forEach(function (item) {
+    var btn = document.createElement('button');
+    btn.className = 'toc-item';
+    btn.textContent = item.label;
+    btn.dataset.chapter = item.chapter;
+    btn.style.paddingLeft = (12 + item.depth * 18) + 'px';
+    btn.addEventListener('click', function () {
+      closeDrawer();
+      renderChapter(item.chapter, { fragment: item.fragment });
+    });
+    list.appendChild(btn);
+  });
+}
+function buildBookmarks() {
+  var list = $('bookmarkList');
+  list.innerHTML = '';
+  if (!bookmarks.length) {
+    var note = document.createElement('div');
+    note.className = 'empty-note';
+    note.textContent = 'Még nincs könyvjelződ ebben a könyvben.';
+    list.appendChild(note);
+    return;
+  }
+  bookmarks.forEach(function (bm, i) {
+    var row = document.createElement('div');
+    row.className = 'bookmark-item';
+    var btn = document.createElement('button');
+    btn.className = 'toc-item';
+    btn.textContent = bm.label;
+    var sub = document.createElement('span');
+    sub.className = 'bm-sub';
+    sub.textContent = Math.round(bm.ratio * 100) + '%-nál a fejezetben';
+    btn.appendChild(sub);
+    btn.addEventListener('click', function () {
+      closeDrawer();
+      renderChapter(bm.chapter, { ratio: bm.ratio });
+    });
+    var del = document.createElement('button');
+    del.className = 'icon-btn';
+    del.setAttribute('aria-label', 'Könyvjelző törlése');
+    del.innerHTML = '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+    del.addEventListener('click', function () {
+      bookmarks.splice(i, 1);
+      buildBookmarks();
+    });
+    row.appendChild(btn);
+    row.appendChild(del);
+    list.appendChild(row);
+  });
+}
+function openDrawer() {
+  $('drawer').removeAttribute('inert');
+  $('drawer').classList.add('open');
+  $('scrim').classList.add('open');
+  var active = document.querySelector('#tocList .toc-item.active');
+  if (active) active.scrollIntoView({ block: 'center' });
+}
+function closeDrawer() {
+  $('drawer').classList.remove('open');
+  $('drawer').setAttribute('inert', '');
+  $('scrim').classList.remove('open');
+}
+$('tocBtn').addEventListener('click', openDrawer);
+$('drawerCloseBtn').addEventListener('click', closeDrawer);
+$('scrim').addEventListener('click', closeDrawer);
+function showTab(bookmarksTab) {
+  $('tabToc').classList.toggle('active', !bookmarksTab);
+  $('tabBookmarks').classList.toggle('active', bookmarksTab);
+  $('tabToc').setAttribute('aria-selected', String(!bookmarksTab));
+  $('tabBookmarks').setAttribute('aria-selected', String(bookmarksTab));
+  $('tocList').hidden = bookmarksTab;
+  $('bookmarkList').hidden = !bookmarksTab;
+  $('addBookmarkBtn').hidden = !bookmarksTab;
+}
+$('tabToc').addEventListener('click', function () { showTab(false); });
+$('tabBookmarks').addEventListener('click', function () { showTab(true); });
+$('addBookmarkBtn').addEventListener('click', function () {
+  if (!book) return;
+  bookmarks.push({
+    chapter: currentChapter,
+    ratio: scrollRatio(),
+    label: book.chapters[currentChapter].label
+  });
+  buildBookmarks();
+});
+
+/* ================= panels ================= */
+function togglePanel(id) {
+  var panel = $(id);
+  var willOpen = panel.hidden;
+  $('settingsPanel').hidden = true;
+  $('searchPanel').hidden = true;
+  panel.hidden = !willOpen;
+  if (willOpen && id === 'searchPanel') $('searchInput').focus();
+}
+$('settingsBtn').addEventListener('click', function (e) { e.stopPropagation(); togglePanel('settingsPanel'); });
+$('searchBtn').addEventListener('click', function (e) { e.stopPropagation(); togglePanel('searchPanel'); });
+document.addEventListener('click', function (e) {
+  if (!e.target.closest('.panel')) {
+    $('settingsPanel').hidden = true;
+    $('searchPanel').hidden = true;
+  }
+});
+$('fontSizeRange').addEventListener('input', function (e) {
+  settings.fontSize = Number(e.target.value);
+  applySettings();
+});
+$('leadingRange').addEventListener('input', function (e) {
+  settings.leading = Number(e.target.value);
+  applySettings();
+});
+$('themeSeg').addEventListener('click', function (e) {
+  var btn = e.target.closest('button[data-theme-value]');
+  if (btn) { settings.theme = btn.dataset.themeValue; applySettings(); }
+});
+$('fontSeg').addEventListener('click', function (e) {
+  var btn = e.target.closest('button[data-font-value]');
+  if (btn) { settings.font = btn.dataset.fontValue; applySettings(); }
+});
+$('justifySeg').addEventListener('click', function (e) {
+  var btn = e.target.closest('button[data-justify-value]');
+  if (btn) { settings.justify = btn.dataset.justifyValue === 'on'; applySettings(); }
+});
+
+/* ================= search ================= */
+async function ensureSearchTexts() {
+  if (searchTexts) return searchTexts;
+  searchTexts = [];
+  for (var i = 0; i < book.chapters.length; i++) {
+    var html = (await book.chapterHtml(i)).replace(/>\s*</g, '> <');
+    var doc = new DOMParser().parseFromString(html, 'application/xhtml+xml');
+    if (!doc.body || doc.querySelector('parsererror')) {
+      doc = new DOMParser().parseFromString(html, 'text/html');
+    }
+    var text = (doc.body ? doc.body.textContent : '').replace(/\s+/g, ' ').trim();
+    searchTexts.push(text);
+  }
+  return searchTexts;
+}
+var searchSeq = 0;
+$('searchInput').addEventListener('input', async function (e) {
+  var query = e.target.value.trim();
+  var seq = ++searchSeq;
+  var resultsEl = $('searchResults');
+  if (!book || query.length < 2) {
+    resultsEl.innerHTML = '';
+    $('searchMeta').textContent = query.length === 1 ? 'Írj be legalább 2 betűt.' : '';
+    return;
+  }
+  $('searchMeta').textContent = 'Keresés…';
+  var texts = await ensureSearchTexts();
+  if (seq !== searchSeq) return;
+  var foldedQuery = foldText(query);
+  var hits = [];
+  for (var i = 0; i < texts.length && hits.length < 60; i++) {
+    var folded = foldText(texts[i]);
+    var from = 0, occurrence = 0;
+    for (;;) {
+      var at = folded.indexOf(foldedQuery, from);
+      if (at < 0 || hits.length >= 60) break;
+      hits.push({ chapter: i, at: at, occurrence: occurrence });
+      occurrence++;
+      from = at + Math.max(1, foldedQuery.length);
+    }
+  }
+  resultsEl.innerHTML = '';
+  $('searchMeta').textContent = hits.length
+    ? hits.length + (hits.length >= 60 ? '+ találat' : ' találat')
+    : 'Nincs találat.';
+  hits.forEach(function (hit) {
+    var text = texts[hit.chapter];
+    var start = Math.max(0, hit.at - 42);
+    var end = Math.min(text.length, hit.at + query.length + 58);
+    var btn = document.createElement('button');
+    btn.className = 'search-result';
+    var chLabel = document.createElement('span');
+    chLabel.className = 'sr-chapter';
+    chLabel.textContent = book.chapters[hit.chapter].label;
+    btn.appendChild(chLabel);
+    btn.appendChild(document.createTextNode((start > 0 ? '…' : '') + text.slice(start, hit.at)));
+    var mark = document.createElement('mark');
+    mark.textContent = text.slice(hit.at, hit.at + query.length);
+    btn.appendChild(mark);
+    btn.appendChild(document.createTextNode(text.slice(hit.at + query.length, end) + (end < text.length ? '…' : '')));
+    btn.addEventListener('click', function () {
+      $('searchPanel').hidden = true;
+      renderChapter(hit.chapter, { highlight: { query: query, occurrence: hit.occurrence } });
+    });
+    resultsEl.appendChild(btn);
+  });
+});
+
+/* ================= navigation ================= */
+$('prevBtn').addEventListener('click', function () { renderChapter(currentChapter - 1, { ratio: 1 }); });
+$('nextBtn').addEventListener('click', function () { renderChapter(currentChapter + 1); });
+$('nextCardBtn').addEventListener('click', function () { renderChapter(currentChapter + 1); });
+document.addEventListener('keydown', function (e) {
+  if (e.key === 'Escape') {
+    closeDrawer();
+    $('settingsPanel').hidden = true;
+    $('searchPanel').hidden = true;
+    return;
+  }
+  if (!book || /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
+  if (e.key === 'ArrowRight') renderChapter(currentChapter + 1);
+  if (e.key === 'ArrowLeft') renderChapter(currentChapter - 1, { ratio: 1 });
+});
+var touchStartX = null, touchStartY = null;
+readerEl.addEventListener('touchstart', function (e) {
+  touchStartX = e.changedTouches[0].clientX;
+  touchStartY = e.changedTouches[0].clientY;
+}, { passive: true });
+readerEl.addEventListener('touchend', function (e) {
+  if (!book || touchStartX === null) return;
+  var dx = e.changedTouches[0].clientX - touchStartX;
+  var dy = e.changedTouches[0].clientY - touchStartY;
+  touchStartX = touchStartY = null;
+  if (Math.abs(dx) > 80 && Math.abs(dy) < 60) {
+    if (dx < 0) renderChapter(currentChapter + 1);
+    else renderChapter(currentChapter - 1, { ratio: 1 });
+  }
+}, { passive: true });
+
+applySettings();
+</script>
+</body>
+</html>
