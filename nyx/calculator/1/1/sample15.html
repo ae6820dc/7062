@@ -1435,7 +1435,12 @@
   }
   function displayExpr(s){
     return s
-      .replace(/([0-9]*\.?[0-9]+)e([+-]?[0-9]+)/g, function(m, mant, exp){
+      // Egyetlen menetben olvassuk végig a számokat, ne próbáljuk minden
+      // számjegynél újra a tudományos jelölést (hosszú eredményeknél különösen fontos).
+      .replace(/(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)(?:e[+-]?[0-9]+)?/g, function(m){
+        var ePos = m.indexOf("e");
+        if(ePos === -1){ return m; }
+        var mant = m.slice(0,ePos), exp = m.slice(ePos+1);
         var expNum = parseInt(exp, 10);
         if(Math.abs(expNum) <= MAX_DIGITS){
           try{ return formatPlain(parseLiteral(m), true).replace("-", "−"); }
@@ -1466,12 +1471,12 @@
   function resetRepeat(){ repeatOp = repeatOperand = repeatChain = ""; }
   function detectRepeat(closed){
     // Csak egyértelmű, azonos műveletű számláncok ismétlése.
-    var m = /^(-?\d+(?:\.\d+)?)([+*\/-])(-?\d+(?:\.\d+)?)(.*)$/.exec(closed);
+    var m = /^((?:\(-?\d+(?:\.\d+)?\)|-?\d+(?:\.\d+)?))([+*\/-])((?:\(-?\d+(?:\.\d+)?\)|-?\d+(?:\.\d+)?))(.*)$/.exec(closed);
     if(!m) return;
     var tail = m[4], operand = m[3], op = m[2];
     while(tail){
       if(tail[0] !== op) return;
-      var n = /^-?\d+(?:\.\d+)?/.exec(tail.slice(1));
+      var n = /^(?:\(-?\d+(?:\.\d+)?\)|-?\d+(?:\.\d+)?)/.exec(tail.slice(1));
       if(!n) return;
       operand=n[0]; tail=tail.slice(1+n[0].length);
     }
@@ -1682,12 +1687,8 @@
 
   function insert(text){
     if(justEvaluated && !/^[+\-*/^%!]$/.test(text)){ return; }
-    if(justEvaluated && repeatOp && text===repeatOp){ repeatCalculation(); return; }
-    if(/^[+*\/-]$/.test(text) && expr.endsWith(text) && !justEvaluated){
-      var candidate=expr.slice(0,-1); resetRepeat(); detectRepeat(candidate);
-      if(repeatOp===text){expr=candidate; equals(); if(justEvaluated && repeatOp) repeatCalculation(); return;}
-      resetRepeat();
-    }
+    // A művelet gomb mindig új operandust vár, még azonos műveletnél is.
+    // Az előző operandus ismétlése kizárólag az egyenlő gombbal történik.
     var isValueStart = /^[0-9.πe(]/.test(text) || /^[a-z]+\($/.test(text);
     if(!beginContinuation(isValueStart ? "value" : "operator")){ return; }
     resetRepeat();
@@ -1839,14 +1840,15 @@
     }catch(e){errorMsg=e instanceof CalcError?e.message:"Hibás kifejezés";}
     render();
   }
-  function equals(){
+  function equals(allowSelf){
     if(justEvaluated && repeatOp){repeatCalculation(); return;}
     if(justEvaluated || expr === ""){ return; }
     resetRepeat();
-    if(/[+*\/-]$/.test(expr)){
-      var candidate=expr.slice(0,-1); detectRepeat(candidate);
-      if(repeatOp===expr.slice(-1)) expr=candidate;
-      resetRepeat();
+    // × = az utolsó eredményt önmagával szorozza. Így hosszú számot
+    // sem kell újra begépelni. Egyéb hiányos művelet nem számol magától.
+    if(allowSelf !== false && lastResult !== null){
+      var base = wrapNegative(formatPlain(lastResult,false));
+      if(expr === base + "*"){ expr += base; }
     }
     var closed = autoClose(expr);
     try{
@@ -1899,7 +1901,7 @@
   var copyTimer = null;
   function saveHTML(){
     try {
-      if(!justEvaluated && /[+*\/-]$/.test(expr)){ equals(); }
+      if(!justEvaluated && /[+*\/-]$/.test(expr)){ equals(false); }
       var v = currentValue();
       var expression = justEvaluated ? lastExprDisplay : displayExpr(autoClose(expr || "0"));
       var now = new Date();
