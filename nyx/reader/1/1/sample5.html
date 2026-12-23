@@ -127,7 +127,8 @@
     border: 1px solid var(--border); background: transparent; font-weight: 600; font-size: 15px;
   }
   .nav-btn:hover:not(:disabled) { background: var(--hover); }
-  #progressText { flex: 1; text-align: center; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #readingControls { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 8px; }
+  #progressText { flex: 0 1 auto; min-width: 0; text-align: center; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
   /* ---------- start screen ---------- */
   #start { min-height: 100%; display: grid; place-items: center; padding: 24px 16px calc(24px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px))); }
@@ -280,11 +281,13 @@
     #page { box-shadow: none; margin: 0; max-width: none; }
   }
   #visualReader {
-    position: fixed; right: max(16px, env(safe-area-inset-right, 0px), calc((100% - 780px) / 2 - 58px)); bottom: calc(72px + env(safe-area-inset-bottom));
-    z-index: 35; width: 46px; height: 46px; border-radius: 50%; border: 0;
-    background: var(--accent); color: var(--accent-ink); font-size: 21px;
-    box-shadow: 0 2px 8px #0003; touch-action: manipulation;
+    flex: 0 0 42px; width: 42px; height: 42px; display: grid; place-items: center;
+    border: 1px solid var(--border); border-radius: 10px; padding: 0;
+    background: transparent; color: var(--ink); font-size: 19px; line-height: 1;
+    touch-action: manipulation;
   }
+  #visualReader:hover { background: var(--hover); }
+  #visualReader[aria-pressed="true"] { border-color: var(--accent); background: var(--accent); color: var(--accent-ink); }
   ::highlight(news-reading-fragment) { background: #ffda65; color: #201900; }
   #content ::selection { background: #ffda65; color: #201900; }
   #bookSwitchBtn { width: 100%; text-align: center; margin-bottom: 16px; }
@@ -342,7 +345,10 @@
   <footer id="bottombar" hidden>
     <div id="progressTrack"><div id="progressFill"></div></div>
     <button class="nav-btn" id="prevBtn" aria-label="Előző fejezet">‹<span class="nav-label"> Előző</span></button>
-    <div id="progressText"></div>
+    <div id="readingControls">
+      <div id="progressText"></div>
+      <button id="visualReader" hidden aria-pressed="false" aria-label="Olvasás indítása vagy folytatása">👁️</button>
+    </div>
     <button class="nav-btn" id="nextBtn" aria-label="Következő fejezet"><span class="nav-label">Következő </span>›</button>
   </footer>
 </div>
@@ -371,7 +377,6 @@
   <div class="drawer-foot">Program ID : 9af375b8772aa5a4</div>
 </aside>
 
-<button id="visualReader" hidden aria-pressed="false" aria-label="Olvasás indítása vagy folytatása">👁️</button>
 <section class="panel" id="settingsPanel" hidden aria-label="Olvasási beállítások">
   <h2>Olvasási beállítások</h2>
   <button type="button" class="nav-btn" id="bookSwitchBtn" hidden>Mintakönyv megnyitása</button>
