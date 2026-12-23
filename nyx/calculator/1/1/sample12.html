@@ -1627,8 +1627,8 @@
     }
     mainLine.textContent = mainText;
     mainLine.className = mainClassFor(mainText);
-    mainLine.scrollTop = 0;
-    exprLine.scrollTop = 0;
+    mainLine.scrollTop = mainLine.scrollHeight;
+    exprLine.scrollTop = exprLine.scrollHeight;
     resultMeta.textContent = meta;
   }
 
@@ -1650,7 +1650,7 @@
         var text = "= " + (exact ? "" : "≈ ") + formatGrouped(fin);
         previewLine.textContent = text;
         previewLine.className = "preview-line" + (text.length > 40 ? " long" : "");
-        previewLine.scrollTop = 0;
+        previewLine.scrollTop = previewLine.scrollHeight;
       }catch(e){
         previewLine.textContent = "";
       }
