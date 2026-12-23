@@ -272,6 +272,17 @@
     #reader { overflow: visible; }
     #page { box-shadow: none; margin: 0; max-width: none; }
   }
+  #visualReader {
+    position: fixed; right: 12px; bottom: calc(72px + env(safe-area-inset-bottom));
+    z-index: 35; width: 46px; height: 46px; border-radius: 50%; border: 0;
+    background: var(--accent); color: var(--accent-ink); font-size: 21px;
+    box-shadow: 0 2px 8px #0003; touch-action: manipulation;
+  }
+  ::highlight(news-reading-fragment) { background: #ffda65; color: #201900; }
+  #content ::selection { background: #ffda65; color: #201900; }
+  #about { font-size: 14px; cursor: pointer; }
+  #storageStatus { font-size: 12px; color: var(--muted); }
+  @media print { #visualReader { display: none; } }
 </style>
 </head>
 <body data-theme="light">
@@ -352,8 +363,13 @@
   <div class="drawer-foot">Program ID : 9ce3964251c54c38</div>
 </aside>
 
+<button id="visualReader" hidden aria-pressed="false" aria-label="Olvasás indítása vagy folytatása">👁️</button>
 <section class="panel" id="settingsPanel" hidden aria-label="Olvasási beállítások">
   <h2>Olvasási beállítások</h2>
+  <div class="setting">
+    <div class="setting-label"><label for="speedRange">Olvasási sebesség</label><output id="speedOut"></output></div>
+    <input type="range" id="speedRange" min="10" max="1200" step="10" value="120">
+  </div>
   <div class="setting">
     <div class="setting-label"><span>Betűméret</span><output id="fontSizeOut"></output></div>
     <input type="range" id="fontSizeRange" min="15" max="30" step="1" aria-label="Betűméret">
@@ -384,7 +400,10 @@
       <button data-justify-value="off">Ki</button>
     </div>
   </div>
-  <div class="program-id">Program ID : 9ce3964251c54c38</div>
+  <details id="about"><summary>Névjegy</summary>
+    <div class="program-id">Program ID : 9ce3964251c54c38</div>
+  </details>
+  <p id="storageStatus" role="status"></p>
 </section>
 
 <section class="panel" id="searchPanel" hidden aria-label="Keresés a könyvben">
@@ -663,7 +682,7 @@ async function decompressEntry(entry) {
 
 /* ================= EPUB parser ================= */
 async function parseEpub(file) {
-  var buffer = await file.arrayBuffer();
+  var buffer = file.buffer;
   var entries = parseZip(buffer);
   var lowerMap = new Map();
   entries.forEach(function (v, k) { lowerMap.set(k.toLowerCase(), k); });
@@ -841,7 +860,9 @@ async function parseEpub(file) {
       var entry = entryFor(coverPath);
       if (!entry) return '';
       var bytes = await decompressEntry(entry);
-      return URL.createObjectURL(new Blob([bytes], { type: mimeOf(coverPath) }));
+      const url = URL.createObjectURL(new Blob([bytes], { type: mimeOf(coverPath) }));
+      blobCache.set(coverPath, url);
+      return url;
     },
     imageUrl: async function (path) {
       if (blobCache.has(path)) return blobCache.get(path);
@@ -867,6 +888,7 @@ var currentChapter = 0;
 var bookmarks = [];
 var searchTexts = null;
 var settings = {
+  speed: 120,
   fontSize: 19,
   leading: 1.65,
   theme: (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light',
@@ -874,6 +896,240 @@ var settings = {
   justify: false
 };
 var readerEl = $('reader'), contentEl = $('content');
+
+/* A teljes archívum csak könyvcserénél íródik, a pozíció külön rekord. */
+const DB = 'c2fd089b1e4bf05a9717', STORE = 'e8527955cd30be3df3dc';
+const ARCHIVE = 'd2dc72f381a90cf5c7ec', STATE = '24baddaa700be6cf5fc6';
+let db, edition, rendering = false, revision = 0, scrollTimer;
+let words = null, wordIndex = null, fragmentOffset = 0, session = null;
+const play = $('visualReader');
+
+function connect() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB, 1);
+    req.onupgradeneeded = () => req.result.createObjectStore(STORE);
+    req.onerror = () => reject(req.error);
+    req.onsuccess = () => {
+      db = req.result;
+      const connection = db;
+      connection.onversionchange = () => connection.close();
+      connection.onclose = () => { if (db === connection) db = null; };
+      resolve();
+    };
+  });
+}
+function transaction(mode, action) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE, mode);
+    tx.oncomplete = () => resolve();
+    tx.onabort = () => reject(tx.error);
+    try { action(tx.objectStore(STORE)); }
+    catch (error) { tx.abort(); reject(error); }
+  });
+}
+function position() {
+  return { chapter: currentChapter, wordIndex, fragmentOffset,
+    top: readerEl.scrollTop, ratio: scrollRatio(), width: readerEl.clientWidth };
+}
+function snapshot() {
+  return { ...position(), edition, settings: {...settings}, bookmarks: bookmarks.slice() };
+}
+function save() {
+  clearTimeout(scrollTimer);
+  if (!edition || rendering) return;
+  const state = snapshot();
+  writeState(state).catch(() => showError('Nem sikerült menteni az olvasási állapotot.'));
+}
+async function writeState(state) {
+  if (!db) await connect();
+  await transaction('readwrite', store => {
+    // Másik lapon lecserélt könyv pozícióját ne írjuk felül.
+    const req = store.get(STATE);
+    req.onsuccess = () => {
+      if (req.result?.edition === state.edition) store.put(state, STATE);
+    };
+  });
+}
+async function restore() {
+  opening = true;
+  try {
+    await connect();
+    let archive, state;
+    await transaction('readonly', store => {
+      archive = store.get(ARCHIVE);
+      state = store.get(STATE);
+    });
+    if (!archive.result) return;
+    const saved = state.result;
+    Object.assign(settings, saved.settings);
+    applySettings();
+    await openBook(await parseEpub(archive.result), saved);
+    edition = saved.edition;
+  } catch (error) {
+    showError('A mentett könyv nem tölthető be. ' + error.message);
+  } finally { opening = false; }
+}
+
+/* News 7 (news/1/7/news.js) – az EPUB szövegcsomópontjait megtartjuk.
+   A szóhatárokat csak az aktuális fejezethez számítjuk ki. */
+const graphemes = typeof Intl.Segmenter === 'function'
+  ? new Intl.Segmenter('hu', { granularity: 'grapheme' }) : null;
+function indexWords() {
+  const result = [];
+  let word;
+  function visit(el) {
+    if (el.hidden || el.matches('svg,rt,rp')) return;
+    const block = el.matches('p,div,section,article,h1,h2,h3,h4,h5,h6,li,td,th,br,hr,blockquote,pre,figure,figcaption,dt,dd');
+    if (block) word = null;
+    for (const node of el.childNodes) {
+      if (node.nodeType === 1) visit(node);
+      if (node.nodeType !== 3) continue;
+      for (const match of node.data.matchAll(/[\s.!?,;:]+|[^\s.!?,;:]+/gu)) {
+        const text = match[0];
+        if (/^[\s.!?,;:]/u.test(text)) { word = null; continue; }
+        if (!word) word = { chunks: [], length: 0 };
+        if (result[result.length - 1] !== word && /[\p{L}\p{N}]/u.test(text)) result.push(word);
+        word.chunks.push({ node, start: match.index, text });
+        word.length += text.length;
+      }
+    }
+    if (block) word = null;
+  }
+  visit(contentEl);
+  return result;
+}
+// Kézzel odagörgetett szövegnél az első látható szóval kezdünk.
+function firstVisibleWord() {
+  const top = readerEl.getBoundingClientRect().top;
+  let lo = 0, hi = words.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    const {node, start} = words[mid].chunks[0];
+    const range = document.createRange();
+    range.setStart(node, start);
+    range.setEnd(node, start + 1);
+    if (range.getBoundingClientRect().bottom <= top) lo = mid + 1;
+    else hi = mid;
+  }
+  return Math.min(lo, Math.max(0, words.length - 1));
+}
+function lineRect(range) {
+  const rects = Array.from(range.getClientRects()).filter(r => r.width > 0 && r.height > 0);
+  return rects[rects.length - 1];
+}
+function fragments(word) {
+  const groups = [];
+  let pos = 0;
+  for (const {node, start, text} of word.chunks) {
+    let local = start;
+    const units = graphemes ? Array.from(graphemes.segment(text), x => x.segment) : Array.from(text);
+    for (const unit of units) {
+      const range = document.createRange();
+      range.setStart(node, local);
+      local += unit.length;
+      range.setEnd(node, local);
+      // Elválasztásnál az előző sor téglalapja is szerepelhet a listában.
+      const rect = lineRect(range);
+      const last = groups[groups.length - 1];
+      if (rect && last && Math.abs(rect.top - last.top) <= 1) {
+        last.end = pos + unit.length;
+        last.range.setEnd(node, local);
+      } else if (rect) {
+        groups.push({ start: pos, end: pos + unit.length, top: rect.top, range });
+      }
+      pos += unit.length;
+    }
+  }
+  return groups;
+}
+const customHighlight = typeof Highlight === 'function' && !!CSS.highlights;
+function highlight(range) {
+  if (customHighlight) {
+    if (range) CSS.highlights.set('news-reading-fragment', new Highlight(range));
+    else CSS.highlights.delete('news-reading-fragment');
+  } else {
+    const selection = window.getSelection();
+    selection.removeAllRanges();
+    if (range) selection.addRange(range);
+  }
+}
+function stopVisual() {
+  clearTimeout(session?.timer);
+  session = null;
+  play.textContent = '👁️';
+  play.setAttribute('aria-pressed', 'false');
+  play.setAttribute('aria-label', 'Olvasás indítása vagy folytatása');
+  save();
+}
+function schedule(s) {
+  clearTimeout(s.timer);
+  const delay = s.fraction * 60000 / settings.speed;
+  s.timer = setTimeout(() => step(s), Math.max(0, delay - (performance.now() - s.started)));
+}
+async function step(s) {
+  if (session !== s || document.hidden) return;
+  if (s.index >= words.length) {
+    if (currentChapter + 1 >= book.chapters.length) { stopVisual(); return; }
+    await renderChapter(currentChapter + 1, { automatic: true });
+    if (session !== s) return;
+    words = indexWords();
+    s.index = s.offset = s.fraction = 0;
+    s.previous = null;
+    s.timer = setTimeout(() => step(s), 0);
+    return;
+  }
+  const parts = fragments(words[s.index]);
+  const part = parts.find(g => g.end > s.offset) || parts[0];
+  if (!part) {
+    s.index++;
+    s.offset = 0;
+    s.timer = setTimeout(() => step(s), 0);
+    return;
+  }
+  const a = s.previous && lineRect(s.previous);
+  const z = lineRect(part.range);
+  const bounds = readerEl.getBoundingClientRect();
+  if (a && z.top - a.top > 1) readerEl.scrollTop += z.top - a.top;
+  const box = lineRect(part.range);
+  if (box.top < bounds.top || box.bottom > bounds.bottom)
+    readerEl.scrollTop += box.top - bounds.top - readerEl.clientHeight / 2;
+  highlight(part.range);
+  wordIndex = s.index;
+  fragmentOffset = part.start;
+  save();
+  s.previous = part.range;
+  // A töredékek együtt pontosan egy szó idejét kapják.
+  const partIndex = parts.indexOf(part);
+  if (!s.offset || !s.started || partIndex === 0) {
+    s.started = performance.now();
+    s.fraction = 0;
+  }
+  s.partDuration = 1 / parts.length;
+  s.fraction += s.partDuration;
+  if (part === parts[parts.length - 1]) { s.index++; s.offset = 0; }
+  else s.offset = part.end;
+  schedule(s);
+}
+play.onclick = () => {
+  if (session) return stopVisual();
+  if (rendering || !book || opening) return;
+  if (!words) words = indexWords();
+  session = { index: wordIndex ?? (readerEl.scrollTop > 0 ? firstVisibleWord() : 0), offset: fragmentOffset };
+  play.textContent = 'Ⅱ';
+  play.setAttribute('aria-label', 'Olvasás megállítása');
+  play.setAttribute('aria-pressed', 'true');
+  step(session);
+};
+$('speedRange').oninput = e => {
+  settings.speed = Number(e.target.value);
+  applySettings();
+  if (session?.fraction && !rendering) {
+    session.started = performance.now() - (session.fraction - session.partDuration) * 60000 / settings.speed;
+    schedule(session);
+  }
+};
+window.addEventListener('pagehide', stopVisual);
+document.addEventListener('visibilitychange', () => { if (document.hidden) stopVisual(); });
 
 /* ================= demo book ================= */
 function demoBook() {
@@ -915,6 +1171,9 @@ function demoBook() {
 
 /* ================= settings ================= */
 function applySettings() {
+  $('speedRange').value = settings.speed;
+  $('speedOut').textContent = settings.speed + ' szó/perc';
+  save();
   document.body.dataset.theme = settings.theme;
   document.documentElement.style.setProperty('--reader-size', settings.fontSize + 'px');
   document.documentElement.style.setProperty('--reader-leading', settings.leading);
@@ -954,25 +1213,42 @@ var REMOVE_TAGS = { script: 1, style: 1, link: 1, meta: 1, title: 1, iframe: 1, 
 async function renderChapter(index, opts) {
   opts = opts || {};
   if (!book || index < 0 || index >= book.chapters.length) return;
-  currentChapter = index;
+  if (!opts.automatic) stopVisual();
+  const ticket = ++revision;
+  rendering = true;
+  try {
+    await displayChapter(index, opts, ticket);
+  } catch (error) {
+    if (ticket !== revision) return;
+    stopVisual();
+    showError('A fejezet nem nyitható meg. ' + error.message);
+    if (opening) throw error;
+  } finally {
+    if (ticket === revision) rendering = false;
+  }
+  if (ticket === revision) save();
+}
+async function displayChapter(index, opts, ticket) {
   var chapter = book.chapters[index];
   var html = await book.chapterHtml(index);
+  if (ticket !== revision) return;
   var doc = new DOMParser().parseFromString(html, 'application/xhtml+xml');
   if (!doc.body || doc.querySelector('parsererror')) {
     doc = new DOMParser().parseFromString(html, 'text/html');
   }
-  contentEl.innerHTML = '';
-  var imported = document.importNode(doc.body, true);
-  while (imported.firstChild) contentEl.appendChild(imported.firstChild);
+  // A sablon inaktív dokumentuma nem indít kérést az eredeti képútvonalakra.
+  const staging = document.createElement('template').content;
+  var imported = staging.ownerDocument.importNode(doc.body, true);
+  while (imported.firstChild) staging.appendChild(imported.firstChild);
 
   var baseDir = dirOf(chapter.href);
   var imageJobs = [];
-  var elements = contentEl.querySelectorAll('*');
+  var elements = staging.querySelectorAll('*');
   var toRemove = [];
   elements.forEach(function (el) {
     var tag = el.localName ? el.localName.toLowerCase() : '';
     if (REMOVE_TAGS[tag]) { toRemove.push(el); return; }
-    // Strip event handlers and keep only text alignment from inline styles.
+    // Keep typography without allowing resource URLs or page layout overrides.
     var attrs = Array.prototype.slice.call(el.attributes || []);
     attrs.forEach(function (attr) {
       var name = attr.name.toLowerCase();
@@ -980,9 +1256,14 @@ async function renderChapter(index, opts) {
         el.removeAttribute(attr.name);
       }
       else if (name === 'style') {
-        var m = /text-align\s*:\s*([a-z]+)/i.exec(attr.value);
-        if (m) el.setAttribute('style', 'text-align:' + m[1]);
-        else el.removeAttribute('style');
+        const style = el.style;
+        const typography = ['text-align', 'font-weight', 'font-style', 'font-variant',
+          'text-decoration-line', 'text-transform', 'vertical-align', 'text-indent'];
+        const values = typography.map(name => style?.getPropertyValue(name));
+        el.removeAttribute('style');
+        typography.forEach((name, i) => {
+          if (values[i]) style.setProperty(name, values[i]);
+        });
       }
     });
     if (tag === 'img' || tag === 'source') {
@@ -998,7 +1279,7 @@ async function renderChapter(index, opts) {
       } else if (src) {
         el.removeAttribute('src'); // never load remote images from a book
       }
-      if (tag === 'img') el.setAttribute('loading', 'lazy');
+      if (tag === 'img') el.setAttribute('loading', opts.top ? 'eager' : 'lazy');
     }
     if (tag === 'image' || tag === 'use') { // SVG references
       var href = el.getAttribute('href') || el.getAttribute('xlink:href') || '';
@@ -1040,6 +1321,18 @@ async function renderChapter(index, opts) {
   });
   toRemove.forEach(function (el) { el.remove(); });
   await Promise.all(imageJobs);
+  if (ticket !== revision) return;
+  highlight(null);
+  words = null;
+  currentChapter = index;
+  wordIndex = opts.wordIndex ?? null;
+  fragmentOffset = opts.fragmentOffset || 0;
+  contentEl.replaceChildren(staging);
+  readerEl.scrollTop = 0;
+  if (opts.top) {
+    await Promise.all(Array.from(contentEl.querySelectorAll('img'), img => img.decode?.().catch(() => {})));
+    if (ticket !== revision) return;
+  }
 
   // Chapter label from its first heading when the TOC had none.
   if (/^\d+\. fejezet$/.test(chapter.label)) {
@@ -1063,23 +1356,26 @@ async function renderChapter(index, opts) {
     item.classList.toggle('active', Number(item.dataset.chapter) === index);
   });
 
-  requestAnimationFrame(function () {
-    if (opts.highlight) {
-      if (highlightInPage(opts.highlight.query, opts.highlight.occurrence)) { updateProgress(); return; }
+  let located = opts.highlight && highlightInPage(opts.highlight.query, opts.highlight.occurrence);
+  if (!located && opts.fragment) {
+    const target = contentEl.querySelector('[id="' + CSS.escape(opts.fragment) + '"], a[name="' + CSS.escape(opts.fragment) + '"]');
+    if (target) {
+      readerEl.scrollTop = target.getBoundingClientRect().top - readerEl.getBoundingClientRect().top - 16;
+      located = true;
     }
-    if (opts.fragment) {
-      var targetEl = contentEl.querySelector('[id="' + CSS.escape(opts.fragment) + '"]') ||
-                     contentEl.querySelector('a[name="' + CSS.escape(opts.fragment) + '"]');
-      if (targetEl) {
-        readerEl.scrollTop += targetEl.getBoundingClientRect().top - readerEl.getBoundingClientRect().top - 16;
-        updateProgress();
-        return;
-      }
+  }
+  if (!located) {
+    readerEl.scrollTop = opts.width === readerEl.clientWidth && opts.top != null
+      ? opts.top : (opts.ratio || 0) * Math.max(0, readerEl.scrollHeight - readerEl.clientHeight);
+  }
+  if (wordIndex != null) {
+    words = indexWords();
+    if (words[wordIndex]) {
+      const parts = fragments(words[wordIndex]);
+      highlight((parts.find(g => g.end > fragmentOffset) || parts[0])?.range);
     }
-    var max = readerEl.scrollHeight - readerEl.clientHeight;
-    readerEl.scrollTop = opts.ratio ? opts.ratio * Math.max(0, max) : 0;
-    updateProgress();
-  });
+  }
+  updateProgress();
 }
 
 function scrollRatio() {
@@ -1094,7 +1390,13 @@ function updateProgress() {
   $('progressText').textContent =
     (currentChapter + 1) + ' / ' + book.chapters.length + ' fejezet · ' + Math.round(overall * 100) + '%';
 }
-readerEl.addEventListener('scroll', function () { updateProgress(); }, { passive: true });
+readerEl.addEventListener('scroll', function () {
+  updateProgress();
+  if (!rendering && !session) {
+    clearTimeout(scrollTimer);
+    scrollTimer = setTimeout(save, 120);
+  }
+}, { passive: true });
 
 contentEl.addEventListener('click', function (event) {
   var link = event.target.closest ? event.target.closest('a[data-chapter]') : null;
@@ -1134,10 +1436,16 @@ function highlightInPage(query, occurrence) {
 }
 
 /* ================= opening a book ================= */
-async function openBook(newBook) {
+async function openBook(newBook, saved) {
+  stopVisual();
+  edition = null;
+  ++revision;
+  play.hidden = true;
+  $('storageStatus').textContent = '';
+  ++searchSeq;
   if (book && book.revoke) book.revoke();
   book = newBook;
-  bookmarks = [];
+  bookmarks = saved?.bookmarks || [];
   searchTexts = null;
   $('searchInput').value = '';
   $('searchResults').innerHTML = '';
@@ -1153,7 +1461,7 @@ async function openBook(newBook) {
   $('drawerInfo').textContent = book.chapters.length + ' fejezet';
   buildToc();
   buildBookmarks();
-  var cover = await book.coverUrl();
+  var cover = await book.coverUrl().catch(() => '');
   if (cover) {
     $('coverImg').src = cover;
     $('coverImg').hidden = false;
@@ -1165,7 +1473,10 @@ async function openBook(newBook) {
     var longestWord = book.title.split(/\s+/).reduce(function (m, w) { return Math.max(m, w.length); }, 0);
     $('coverPlaceholder').style.fontSize = longestWord > 12 ? '8px' : (longestWord > 9 ? '9px' : '10px');
   }
-  await renderChapter(0);
+  await renderChapter(saved?.chapter || 0, saved);
+  play.hidden = false;
+  if (saved) $('storageStatus').textContent = 'Könyv visszatöltve a böngésző tárhelyéről.';
+
 }
 
 var opening = false;
@@ -1178,8 +1489,29 @@ async function openFile(file) {
   opening = true;
   $('startOpenBtn').textContent = 'Megnyitás…';
   try {
-    var parsed = await parseEpub(file);
+    let persistent;
+    try { persistent = navigator.storage?.persist?.().catch(() => false); }
+    catch { /* A tartós tárhely engedélye nélkül is használható az IndexedDB. */ }
+    const archive = { name: file.name, buffer: await file.arrayBuffer() };
+    const parsed = await parseEpub(archive);
     await openBook(parsed);
+    const id = Date.now();
+    try {
+      if (!db) await connect();
+      await transaction('readwrite', store => {
+        store.put(archive, ARCHIVE);
+        store.put({ ...snapshot(), edition: id }, STATE);
+      });
+      edition = id;
+      save();
+      $('storageStatus').textContent = 'Az EPUB mentve a böngészőben.';
+      persistent?.then(granted => {
+        if (edition === id && granted) $('storageStatus').textContent = 'Az EPUB tartós tárhelyre mentve.';
+      });
+    } catch (error) {
+      $('storageStatus').textContent = 'Nincs mentve.';
+      showError('Az EPUB mentése sikertelen. A könyv csak most olvasható.');
+    }
   } catch (e) {
     showError(e && e.message ? e.message : 'Nem sikerült megnyitni a fájlt.');
   } finally {
@@ -1196,7 +1528,7 @@ $('fileInput').addEventListener('change', function (event) {
 function pickFile() { $('fileInput').click(); }
 $('startOpenBtn').addEventListener('click', pickFile);
 $('openBtn').addEventListener('click', pickFile);
-$('demoBtn').addEventListener('click', function () { openBook(demoBook()); });
+$('demoBtn').addEventListener('click', function () { if (!opening) openBook(demoBook()); });
 
 var dragDepth = 0;
 window.addEventListener('dragenter', function (e) {
@@ -1255,7 +1587,7 @@ function buildBookmarks() {
     btn.appendChild(sub);
     btn.addEventListener('click', function () {
       closeDrawer();
-      renderChapter(bm.chapter, { ratio: bm.ratio });
+      renderChapter(bm.chapter, bm);
     });
     var del = document.createElement('button');
     del.className = 'icon-btn';
@@ -1263,6 +1595,7 @@ function buildBookmarks() {
     del.innerHTML = '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>';
     del.addEventListener('click', function () {
       bookmarks.splice(i, 1);
+      save();
       buildBookmarks();
     });
     row.appendChild(btn);
@@ -1299,11 +1632,11 @@ $('tabBookmarks').addEventListener('click', function () { showTab(true); });
 $('addBookmarkBtn').addEventListener('click', function () {
   if (!book) return;
   bookmarks.push({
-    chapter: currentChapter,
-    ratio: scrollRatio(),
+    ...position(),
     label: book.chapters[currentChapter].label
   });
   buildBookmarks();
+  save();
 });
 
 /* ================= panels ================= */
@@ -1346,18 +1679,21 @@ $('justifySeg').addEventListener('click', function (e) {
 
 /* ================= search ================= */
 async function ensureSearchTexts() {
-  if (searchTexts) return searchTexts;
-  searchTexts = [];
-  for (var i = 0; i < book.chapters.length; i++) {
-    var html = (await book.chapterHtml(i)).replace(/>\s*</g, '> <');
+  if (!searchTexts) searchTexts = collectSearchTexts(book);
+  return searchTexts;
+}
+async function collectSearchTexts(source) {
+  const texts = [];
+  for (var i = 0; i < source.chapters.length && source === book; i++) {
+    var html = (await source.chapterHtml(i)).replace(/>\s*</g, '> <');
     var doc = new DOMParser().parseFromString(html, 'application/xhtml+xml');
     if (!doc.body || doc.querySelector('parsererror')) {
       doc = new DOMParser().parseFromString(html, 'text/html');
     }
     var text = (doc.body ? doc.body.textContent : '').replace(/\s+/g, ' ').trim();
-    searchTexts.push(text);
+    texts.push(text);
   }
-  return searchTexts;
+  return texts;
 }
 var searchSeq = 0;
 $('searchInput').addEventListener('input', async function (e) {
@@ -1444,6 +1780,7 @@ readerEl.addEventListener('touchend', function (e) {
 }, { passive: true });
 
 applySettings();
+restore();
 </script>
 </body>
 </html>
