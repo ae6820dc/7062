@@ -70614,6 +70614,7 @@ zúzott seb	laceración
   }
 
   function search(){
+    moreBtn.style.transform = '';
     document.querySelector('.wrap').style.minHeight = '';
     var queryRaw = q.value.trim();
     var query = norm(queryRaw);
@@ -70704,9 +70705,14 @@ zúzott seb	laceración
   });
   moreBtn.addEventListener('click', function(){
     var top = moreBtn.getBoundingClientRect().top;
+    moreBtn.style.transform = '';
     renderMore();
     if (moreBtn.classList.contains('show')) {
-      window.scrollBy({top: moreBtn.getBoundingClientRect().top - top, behavior: 'instant'});
+      var delta = moreBtn.getBoundingClientRect().top - top;
+      window.scrollBy({top: Math.round(delta), behavior: 'instant'});
+      // Scrolling can only compensate for whole pixels on some devices.
+      var remainder = top - moreBtn.getBoundingClientRect().top;
+      if (Math.abs(remainder) < 2) moreBtn.style.transform = 'translateY(' + remainder + 'px)';
     }
   });
 
