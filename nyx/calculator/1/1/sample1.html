@@ -442,7 +442,7 @@
      számolnak, őrszámjegyekkel (guard digits) dolgozva.
      ================================================================ */
 
-  var MAX_DIGITS = 100000;   // a teljes kiírás felső határa számjegyben
+  var MAX_DIGITS = 1000000;   // a teljes kiírás felső határa számjegyben
   var precision = 100;       // értékes számjegyek száma (választható)
   function workDigits(){ return precision + 25; }        // belső munkapontosság
   function fracDigits(){ return workDigits() + 15; }    // fixpontos törtrész
@@ -538,7 +538,8 @@
     var tz = 0;
     while(tz < s.length - 1 && s.charAt(s.length - 1 - tz) === "0"){ tz++; }
     if(tz === 0){ return val(v.c, v.e, v.ex); }
-    return val(v.c / pow10(tz), v.e + tz, v.ex);
+    // Nagy eredménynél a már elkészült számjegysor levágása gyorsabb.
+    return val(BigInt((v.c < 0n ? "-" : "") + s.slice(0, -tz)), v.e + tz, v.ex);
   }
   // Kerekítés sig értékes számjegyre (fél felfelé), az ex jelölés megadásával
   function roundSig(v, sig, ex){
@@ -860,8 +861,9 @@
   }
   function expVal(x){
     if(x.c === 0n){ return val(1n, 0, x.ex); }
-    if(cmpInt(x, 240000) > 0){ throw tooLarge(); }
-    if(cmpInt(x, -240000) < 0){ throw tooSmall(); }
+    var exponentLimit = Math.ceil(MAX_DIGITS * Math.LN10) + 1;
+    if(cmpInt(x, exponentLimit) > 0){ throw tooLarge(); }
+    if(cmpInt(x, -exponentLimit) < 0){ throw tooSmall(); }
     var F = fracDigits();
     var scale = pow10(F);
     var ln10v = fixedToVal(ln10Fixed(F), F);
@@ -942,7 +944,7 @@
       if(estLog10 < -MAX_DIGITS){ throw tooSmall(); }
       if(n >= 0){
         var ta = trimVal(a);
-        if(a.ex && b.ex && digitsOf(ta.c) * Math.max(n, 1) <= MAX_DIGITS + 1000){
+        if(a.ex && b.ex && n * log10AbsFloat(val(ta.c, 0, true)) <= MAX_DIGITS + 1){
           return trimVal(val(ta.c ** BigInt(n), ta.e * n, true));
         }
         if(a.c < 0n){
@@ -973,6 +975,18 @@
     return Math.floor(n * (Math.log10(n) - Math.log10(Math.E)) +
                       0.5 * Math.log10(2 * Math.PI * n)) + 1;
   }
+  // Kiegyensúlyozott szorzásfa: nagy faktoriálisnál ne szorozzunk
+  // százezres nagyságrendű növekvő BigInt-et egyesével.
+  function productRange(lo, hi){
+    if(lo > hi) return 1n;
+    if(hi - lo < 32){
+      var p = 1n;
+      for(var i = lo; i <= hi; i++) p *= BigInt(i);
+      return p;
+    }
+    var mid = Math.floor((lo + hi) / 2);
+    return productRange(lo, mid) * productRange(mid + 1, hi);
+  }
   function factorialVal(x){
     if(isIntegerVal(x)){
       if(x.c < 0n){
@@ -982,9 +996,7 @@
       if(digitsOf(xt.c) + Math.max(xt.e, 0) > 6){ throw tooLarge(); }
       var n = Number(floorToBigInt(xt));
       if(factorialDigitsEst(n) > MAX_DIGITS){ throw tooLarge(); }
-      var r = 1n;
-      for(var i = 2; i <= n; i++){ r *= BigInt(i); }
-      return val(r, 0, x.ex);
+      return val(productRange(2, n), 0, x.ex);
     }
     // fél-egész érték: (n+1/2)! = (2n+1)!! / 2^(n+1) · √π
     var twice = mulVals(x, val(2n, 0, true));
@@ -1299,8 +1311,12 @@
       fracLen = mant.length - dot - 1;
       digits = mant.slice(0, dot) + mant.slice(dot + 1);
     }
-    digits = digits.replace(/^0+(?=\d)/, "");
-    return trimVal(val(BigInt(digits === "" ? "0" : digits), expPart - fracLen, true));
+    digits = digits.replace(/^0+/, "");
+    if(!digits) return zeroVal(true);
+    var last = digits.length;
+    while(digits.charAt(last - 1) === "0") last--;
+    expPart += digits.length - last;
+    return val(BigInt(digits.slice(0, last)), expPart - fracLen, true);
   }
 
   function tokenize(s){
@@ -1440,6 +1456,10 @@
     var point = s.length + t.e;
     if(point > MAX_DIGITS){ throw tooLarge(); }
     if(point < -MAX_DIGITS){ throw tooSmall(); }
+    // A határ a teljes kiírt számjegysorra vonatkozik, nem csak a kitevőre.
+    if(Math.max(s.length, point, s.length - point) > MAX_DIGITS){
+      throw point <= 0 ? tooSmall() : tooLarge();
+    }
     var intPart, fracPart;
     if(point <= 0){
       intPart = "0";
@@ -1457,9 +1477,9 @@
     if(s.length <= size){ return fromRight ? s.padStart(size, "0") : s; }
     var parts = [];
     if(fromRight){
-      var i = s.length;
-      while(i > 0){ parts.unshift(s.slice(Math.max(0, i - size), i)); i -= size; }
-      parts[0] = parts[0].padStart(size, "0");
+      var first = s.length % size || size;
+      parts.push(s.slice(0, first).padStart(size, "0"));
+      for(var i = first; i < s.length; i += size){ parts.push(s.slice(i, i + size)); }
     } else {
       for(var j = 0; j < s.length; j += size){ parts.push(s.slice(j, j + size)); }
     }
