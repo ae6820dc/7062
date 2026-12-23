@@ -49,10 +49,14 @@
 
   /* ---------- top bar ---------- */
   #topbar {
-    flex: none; display: flex; align-items: center; gap: 2px;
+    flex: none; display: grid; align-items: center; gap: 4px;
+    grid-template-columns: minmax(0, 1fr) 84px minmax(0, 1fr);
     min-height: 56px; padding: 4px 8px;
     background: var(--bar); border-bottom: 1px solid var(--border); z-index: 30;
   }
+  #topStart, #topEnd { display: flex; align-items: center; gap: 2px; min-width: 0; }
+  #topStart { grid-column: 1; }
+  #topEnd { grid-column: 3; justify-content: flex-end; }
   .icon-btn {
     flex: none; width: 42px; height: 42px; display: grid; place-items: center;
     border: 0; border-radius: 10px; background: transparent;
@@ -284,12 +288,21 @@
     #page { box-shadow: none; margin: 0; max-width: none; }
   }
   #visualReader {
-    flex: 0 0 42px; width: 42px; height: 42px; display: grid; place-items: center;
-    border: 1px solid var(--border); border-radius: 10px; padding: 0;
-    background: transparent; color: var(--ink); font-size: 19px; line-height: 1;
+    grid-column: 2; justify-self: center; width: 84px; height: 42px;
+    display: grid; place-items: center; padding: 0 8px;
+    font-size: 15px; line-height: 1; white-space: nowrap;
     touch-action: manipulation;
   }
-  #visualReader:hover { background: var(--hover); }
+  @media (max-width: 375px) {
+    #topbar .icon-btn { width: 34px; }
+    #bookHeading { padding: 0 3px; }
+  }
+  @media (max-width: 300px) {
+    #topbar { grid-template-columns: minmax(0, 1fr) 72px minmax(0, 1fr); padding-inline: 5px; }
+    #topbar .icon-btn { width: 28px; }
+    #topbar .icon-btn svg { width: 19px; height: 19px; }
+    #visualReader { width: 72px; padding: 0 4px; font-size: 14px; }
+  }
   #visualReader[aria-pressed="true"] { border-color: var(--accent); background: var(--accent); color: var(--accent-ink); }
   ::highlight(news-reading-fragment) { background: #ffda65; color: #201900; }
   #content ::selection { background: #ffda65; color: #201900; }
@@ -302,6 +315,7 @@
 <body data-theme="light">
 <div id="app">
   <header id="topbar" hidden>
+    <div id="topStart">
     <button class="icon-btn" id="tocBtn" aria-label="Tartalomjegyzék" title="Tartalomjegyzék">
       <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
     </button>
@@ -309,6 +323,9 @@
       <div id="bookTitle"></div>
       <div id="chapterTitle"></div>
     </div>
+    </div>
+    <button class="nav-btn" id="visualReader" hidden aria-pressed="false" aria-label="Play – Olvasás indítása vagy folytatása">▶ Play</button>
+    <div id="topEnd">
     <button class="icon-btn" id="searchBtn" aria-label="Keresés a könyvben" title="Keresés">
       <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg>
     </button>
@@ -316,6 +333,7 @@
     <button class="icon-btn" id="openBtn" aria-label="Másik EPUB megnyitása" title="EPUB megnyitása">
       <svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
     </button>
+    </div>
   </header>
 
   <main id="reader">
@@ -350,7 +368,6 @@
     <button class="nav-btn" id="prevBtn" aria-label="Előző fejezet">‹<span class="nav-label"> Előző</span></button>
     <div id="readingControls">
       <div id="progressText"></div>
-      <button id="visualReader" hidden aria-pressed="false" aria-label="Olvasás indítása vagy folytatása">👁️</button>
     </div>
     <button class="nav-btn" id="nextBtn" aria-label="Következő fejezet"><span class="nav-label">Következő </span>›</button>
   </footer>
@@ -1286,9 +1303,9 @@ function highlight(range) {
 function stopVisual() {
   clearTimeout(session?.timer);
   session = null;
-  play.textContent = '👁️';
+  play.textContent = '▶ Play';
   play.setAttribute('aria-pressed', 'false');
-  play.setAttribute('aria-label', 'Olvasás indítása vagy folytatása');
+  play.setAttribute('aria-label', 'Play – Olvasás indítása vagy folytatása');
   return save();
 }
 function schedule(s) {
@@ -1345,8 +1362,8 @@ play.onclick = () => {
   if (rendering || !book || opening) return;
   if (!words) words = indexWords();
   session = { index: wordIndex ?? (readerEl.scrollTop > 0 ? firstVisibleWord() : 0), offset: fragmentOffset };
-  play.textContent = 'Ⅱ';
-  play.setAttribute('aria-label', 'Olvasás megállítása');
+  play.textContent = '■ Stop';
+  play.setAttribute('aria-label', 'Stop – Olvasás megállítása');
   play.setAttribute('aria-pressed', 'true');
   step(session);
 };
