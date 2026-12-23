@@ -290,8 +290,8 @@
     min-height:0;max-height:none;min-width:0;overflow:hidden;
     display:grid;
     grid-template-columns:minmax(0,1fr);
-    grid-template-rows:minmax(0,1fr);
-    grid-template-areas:"result";
+    grid-template-rows:auto minmax(0,1fr);
+    grid-template-areas:"message" "result";
     padding-top:6px;padding-bottom:6px;
     justify-content:stretch;align-content:stretch;
   }
@@ -314,7 +314,7 @@
   }
   .display::before{top:var(--rows-top,0px);height:var(--clip-start,0px)}
   .display::after{top:var(--clip-end-top,0px);height:var(--clip-end,0px)}
-  .error-line{grid-area:result;align-self:start;z-index:2;background:var(--card-2);padding:4px 0}
+  .error-line{grid-area:message;align-self:start;background:var(--card-2);padding:4px 0 8px;max-height:56px}
   .error-line:empty{display:none}
   .main-line,.error-line{
     min-height:0;min-width:0;max-height:none;max-width:100%;
@@ -461,6 +461,7 @@
   var errorMsg = "";
 
   var mainLine = document.getElementById("mainLine");
+  var errorLine = document.getElementById("errorLine");
   var displayBox = mainLine.parentElement;
   var rowPx = 52, keepResultTail = true;
   function showCompleteRows(){
@@ -484,7 +485,8 @@
     rowPx = parseFloat(getComputedStyle(mainLine).lineHeight) || 52;
     var available = displayBox.getBoundingClientRect().height -
       parseFloat(boxStyle.borderTopWidth) - parseFloat(boxStyle.borderBottomWidth) -
-      parseFloat(boxStyle.paddingTop) - parseFloat(boxStyle.paddingBottom);
+      parseFloat(boxStyle.paddingTop) - parseFloat(boxStyle.paddingBottom) -
+      errorLine.getBoundingClientRect().height;
     var height = Math.max(rowPx, Math.floor((available + .001) / rowPx) * rowPx);
     if(mainLine.style.height !== height + "px") mainLine.style.height = height + "px";
     if(followTail) mainLine.scrollTop = mainLine.scrollHeight;
@@ -495,10 +497,11 @@
     showCompleteRows();
   },{passive:true});
   if(typeof ResizeObserver === "function"){
-    new ResizeObserver(function(){ fitCompleteRows(keepResultTail); }).observe(displayBox);
+    var rowObserver = new ResizeObserver(function(){ fitCompleteRows(keepResultTail); });
+    rowObserver.observe(displayBox);
+    rowObserver.observe(errorLine);
   }
   window.addEventListener("resize",function(){ fitCompleteRows(keepResultTail); },{passive:true});
-  var errorLine = document.getElementById("errorLine");
   var angleBtn = document.getElementById("angleBtn");
   var invBtn = document.getElementById("invBtn");
   var copyBtn = document.getElementById("copyBtn");
