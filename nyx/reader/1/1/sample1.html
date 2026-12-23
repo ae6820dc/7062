@@ -897,74 +897,244 @@ var settings = {
 };
 var readerEl = $('reader'), contentEl = $('content');
 
-/* A teljes archívum csak könyvcserénél íródik, a pozíció külön rekord. */
+/* A régi IndexedDB és rekordkulcsok változatlanok. A teljes EPUB az IDB
+   mellett saját Cache Storage-mentést kap; az olvasási hely azonnal
+   tükröződik a kisebb, szinkron tárolókba is. */
 const DB = 'c2fd089b1e4bf05a9717', STORE = 'e8527955cd30be3df3dc';
 const ARCHIVE = 'd2dc72f381a90cf5c7ec', STATE = '24baddaa700be6cf5fc6';
-let db, edition, rendering = false, revision = 0, scrollTimer;
+const READER_CACHE = 'nyx-reader-9ce3964251c54c38-v1';
+const STATE_MIRROR = '8fb7a6350e1cd4aa', SMALL_ARCHIVE = '5fae7bce901e8c34';
+let db, dbOpening, edition, rendering = false, revision = 0, scrollTimer;
+let stateClock = 0, lastScrollSave = 0, saveRevision = 0;
+let savedBackends = { idb:false, cache:false, local:false };
+let cacheQueue = Promise.resolve(), pendingCacheState = null, cacheWriting = false;
 let words = null, wordIndex = null, fragmentOffset = 0, session = null;
 const play = $('visualReader');
 
 function connect() {
-  return new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB, 1);
-    req.onupgradeneeded = () => req.result.createObjectStore(STORE);
-    req.onerror = () => reject(req.error);
-    req.onsuccess = () => {
-      db = req.result;
-      const connection = db;
-      connection.onversionchange = () => connection.close();
-      connection.onclose = () => { if (db === connection) db = null; };
-      resolve();
+  if (db) return Promise.resolve(db);
+  if (dbOpening) return dbOpening;
+  dbOpening = new Promise((resolve, reject) => {
+    let settled = false;
+    const finish = (error, value) => {
+      if (settled) { if (value) value.close(); return; }
+      settled = true; clearTimeout(timer);
+      error ? reject(error) : resolve(value);
     };
-  });
+    const timer = setTimeout(() => finish(new Error('IndexedDB nem érhető el')), 3500);
+    try {
+      const req = window.indexedDB.open(DB, 1);
+      req.onupgradeneeded = () => {
+        if (!req.result.objectStoreNames.contains(STORE)) req.result.createObjectStore(STORE);
+      };
+      req.onerror = () => finish(req.error || new Error('IndexedDB megnyitása sikertelen'));
+      req.onblocked = () => finish(new Error('IndexedDB blokkolva'));
+      req.onsuccess = () => {
+        if (settled) { req.result.close(); return; }
+        const connection = req.result;
+        db = connection;
+        connection.onversionchange = () => { connection.close(); if (db === connection) db = null; };
+        connection.onclose = () => { if (db === connection) db = null; };
+        finish(null, connection);
+      };
+    } catch (error) { finish(error); }
+  }).finally(() => { dbOpening = null; });
+  return dbOpening;
 }
 function transaction(mode, action) {
   return new Promise((resolve, reject) => {
-    const tx = db.transaction(STORE, mode);
-    tx.oncomplete = () => resolve();
-    tx.onabort = () => reject(tx.error);
-    try { action(tx.objectStore(STORE)); }
-    catch (error) { tx.abort(); reject(error); }
+    let tx;
+    try {
+      if (mode === 'readwrite') {
+        try { tx = db.transaction(STORE, mode, { durability: 'strict' }); }
+        catch { tx = db.transaction(STORE, mode); }
+      } else tx = db.transaction(STORE, mode);
+      tx.oncomplete = () => resolve();
+      tx.onabort = () => reject(tx.error || new Error('Sikertelen mentés'));
+      action(tx.objectStore(STORE));
+    } catch (error) {
+      try { tx?.abort(); } catch {}
+      reject(error);
+    }
   });
+}
+function stamp() {
+  stateClock = Math.max(Date.now(), stateClock + 1);
+  return stateClock;
 }
 function position() {
   return { chapter: currentChapter, wordIndex, fragmentOffset,
     top: readerEl.scrollTop, ratio: scrollRatio(), width: readerEl.clientWidth };
 }
 function snapshot() {
-  return { ...position(), edition, settings: {...settings}, bookmarks: bookmarks.slice() };
+  return { ...position(), edition, settings: {...settings}, bookmarks: bookmarks.slice(), savedAt: stamp() };
 }
-function save() {
-  clearTimeout(scrollTimer);
-  if (!edition || rendering) return;
-  const state = snapshot();
-  writeState(state).catch(() => showError('Nem sikerült menteni az olvasási állapotot.'));
+function stateFrom(storage) {
+  try { return JSON.parse(window[storage].getItem(STATE_MIRROR) || 'null'); }
+  catch { return null; }
+}
+function mirror(storage, state) {
+  try {
+    const old = stateFrom(storage);
+    if (old && (old.edition > state.edition || (old.edition === state.edition && (old.savedAt || 0) > state.savedAt))) return false;
+    window[storage].setItem(STATE_MIRROR, JSON.stringify(state));
+    return true;
+  } catch { return false; }
+}
+function cacheKey(kind, id = '') {
+  const url = new URL(location.pathname, location.origin);
+  url.searchParams.set('nyx-reader-storage', kind + ':' + id);
+  return url.href;
+}
+async function readerCache() {
+  if (!window.caches) throw new Error('Cache Storage nem érhető el');
+  return window.caches.open(READER_CACHE);
+}
+async function cacheJSON(cache, key) {
+  const response = await cache.match(key);
+  return response ? response.json() : null;
+}
+function putJSON(cache, key, value) {
+  return cache.put(key, new Response(JSON.stringify(value), { headers: { 'Content-Type': 'application/json' } }));
+}
+async function readIDBBook() {
+  await connect();
+  let archive, state;
+  await transaction('readonly', store => { archive = store.get(ARCHIVE); state = store.get(STATE); });
+  if (!archive.result) return null;
+  const id = archive.result.edition || state.result?.edition || Date.now();
+  return { archive: { ...archive.result, edition:id }, state: state.result, source:'idb' };
+}
+async function readCacheBook() {
+  const cache = await readerCache();
+  const head = await cacheJSON(cache, cacheKey('latest'));
+  if (!head?.edition) return null;
+  const response = await cache.match(cacheKey('archive', head.edition));
+  if (!response) return null;
+  return { archive: { name:head.name, buffer:await response.arrayBuffer(), edition:head.edition },
+    state: await cacheJSON(cache, cacheKey('state',head.edition)), source:'cache' };
+}
+function readLocalBook() {
+  try {
+    const record = JSON.parse(localStorage.getItem(SMALL_ARCHIVE) || 'null');
+    if (!record?.data || !record.edition) return null;
+    const bytes = Uint8Array.from(atob(record.data), c => c.charCodeAt(0));
+    return { archive:{name:record.name,buffer:bytes.buffer,edition:record.edition}, state:stateFrom('localStorage'), source:'local' };
+  } catch { return null; }
+}
+async function writeIDBBook(archive, state) {
+  await connect();
+  await transaction('readwrite', store => {
+    store.put(archive, ARCHIVE);
+    store.put(state, STATE);
+  });
+}
+async function writeCacheBook(archive, state) {
+  const cache = await readerCache();
+  const old = await cacheJSON(cache, cacheKey('latest'));
+  await cache.put(cacheKey('archive',archive.edition), new Response(archive.buffer, { headers:{'Content-Type':'application/epub+zip'} }));
+  await putJSON(cache, cacheKey('state',archive.edition),state);
+  // A mutató csak a teljes fájl és az állapot sikeres írása után változik.
+  await putJSON(cache,cacheKey('latest'),{edition:archive.edition,name:archive.name});
+  if (old?.edition && old.edition !== archive.edition) {
+    await Promise.allSettled([cache.delete(cacheKey('archive',old.edition)),cache.delete(cacheKey('state',old.edition))]);
+  }
+}
+function writeLocalBook(archive, state) {
+  // A kvótába beleférő kis EPUB tartaléka, ha sem az IDB, sem a Cache nem írható.
+  try {
+    if (archive.buffer.byteLength > 1024 * 1024) return false;
+    const bytes = new Uint8Array(archive.buffer);
+    let binary = '';
+    for (let i=0;i<bytes.length;i+=32768) binary += String.fromCharCode(...bytes.subarray(i,i+32768));
+    localStorage.setItem(SMALL_ARCHIVE,JSON.stringify({name:archive.name,edition:archive.edition,data:btoa(binary)}));
+    return mirror('localStorage',state);
+  } catch { return false; }
+}
+async function persistBook(archive,state,existing = {}) {
+  const results = await Promise.allSettled([
+    existing.idb ? Promise.resolve() : writeIDBBook(archive,state),
+    existing.cache ? Promise.resolve() : writeCacheBook(archive,state)
+  ]);
+  const backends = {idb:results[0].status === 'fulfilled',cache:results[1].status === 'fulfilled',local:!!existing.local};
+  if (!backends.idb && !backends.cache && !backends.local) backends.local = writeLocalBook(archive,state);
+  if (backends.idb || backends.cache || backends.local) {
+    mirror('localStorage',state); mirror('sessionStorage',state);
+  }
+  return backends;
 }
 async function writeState(state) {
   if (!db) await connect();
   await transaction('readwrite', store => {
-    // Másik lapon lecserélt könyv pozícióját ne írjuk felül.
+    // Régebbi lap ne írja felül a másik lapon megnyitott új könyvet.
     const req = store.get(STATE);
     req.onsuccess = () => {
-      if (req.result?.edition === state.edition) store.put(state, STATE);
+      if (req.result?.edition === state.edition && (req.result.savedAt || 0) <= state.savedAt) store.put(state,STATE);
     };
+  });
+}
+function writeCacheState(state) {
+  // Gyors olvasásnál ne torlódjon fel minden szó külön gyorsítótár-írása.
+  // Mindig a legújabb várakozó pozíció kerüljön a tárolóba.
+  pendingCacheState = state;
+  if (!cacheWriting) {
+    cacheWriting = true;
+    cacheQueue = (async () => {
+      const cache = await readerCache();
+      while (pendingCacheState) {
+        const next = pendingCacheState;
+        pendingCacheState = null;
+        await putJSON(cache,cacheKey('state',next.edition),next);
+      }
+    })().finally(() => { cacheWriting = false; });
+  }
+  return cacheQueue;
+}
+function save() {
+  clearTimeout(scrollTimer);
+  if (!edition || rendering) return;
+  lastScrollSave = Date.now();
+  const state = snapshot(), ticket = ++saveRevision;
+  const localOK = mirror('localStorage',state);
+  const sessionOK = mirror('sessionStorage',state);
+  const tasks = [];
+  if (savedBackends.idb) tasks.push(writeState(state));
+  if (savedBackends.cache) tasks.push(writeCacheState(state));
+  Promise.allSettled(tasks).then(results => {
+    if (ticket !== saveRevision || edition !== state.edition) return;
+    if (!localOK && !results.some(r => r.status === 'fulfilled')) {
+      $('storageStatus').textContent = sessionOK ? 'Az olvasási hely csak átmenetileg mentve.' : 'Az olvasási hely mentése sikertelen.';
+    }
   });
 }
 async function restore() {
   opening = true;
   try {
-    await connect();
-    let archive, state;
-    await transaction('readonly', store => {
-      archive = store.get(ARCHIVE);
-      state = store.get(STATE);
-    });
-    if (!archive.result) return;
-    const saved = state.result;
-    Object.assign(settings, saved.settings);
+    const results = await Promise.allSettled([readIDBBook(),readCacheBook()]);
+    const candidates = results.filter(r => r.status === 'fulfilled' && r.value).map(r => r.value);
+    const local = readLocalBook(); if (local) candidates.push(local);
+    if (!candidates.length) return;
+    candidates.sort((a,b) => b.archive.edition - a.archive.edition);
+    const chosen = candidates[0], id = chosen.archive.edition;
+    const same = candidates.filter(c => c.archive.edition === id);
+    const states = [...same.map(c => c.state),stateFrom('localStorage'),stateFrom('sessionStorage')]
+      .filter(s => s?.edition === id).sort((a,b) => (b.savedAt || 0) - (a.savedAt || 0));
+    const saved = states[0] || { edition:id, chapter:0, settings:{}, bookmarks:[] };
+    stateClock = Math.max(stateClock,saved.savedAt || 0);
+    const parsed = await parseEpub(chosen.archive);
+    saved.chapter = Math.max(0,Math.min(parsed.chapters.length-1,Number(saved.chapter) || 0));
+    Object.assign(settings,saved.settings || {});
     applySettings();
-    await openBook(await parseEpub(archive.result), saved);
-    edition = saved.edition;
+    await openBook(parsed,saved);
+    savedBackends = {idb:same.some(c=>c.source === 'idb'),cache:same.some(c=>c.source === 'cache'),local:same.some(c=>c.source === 'local')};
+    edition = id;
+    // Régi IDB-mentéshez is készül tartalék, az eredeti könyvet és kulcsokat megtartva.
+    const current = snapshot();
+    if (!savedBackends.idb || !savedBackends.cache) {
+      const copy = await persistBook(chosen.archive,current,savedBackends);
+      savedBackends = {idb:savedBackends.idb||copy.idb,cache:savedBackends.cache||copy.cache,local:savedBackends.local||copy.local};
+    }
+    save();
   } catch (error) {
     showError('A mentett könyv nem tölthető be. ' + error.message);
   } finally { opening = false; }
@@ -1129,6 +1299,7 @@ $('speedRange').oninput = e => {
   }
 };
 window.addEventListener('pagehide', stopVisual);
+window.addEventListener('beforeunload', save);
 document.addEventListener('visibilitychange', () => { if (document.hidden) stopVisual(); });
 
 /* ================= demo book ================= */
@@ -1394,7 +1565,9 @@ readerEl.addEventListener('scroll', function () {
   updateProgress();
   if (!rendering && !session) {
     clearTimeout(scrollTimer);
-    scrollTimer = setTimeout(save, 120);
+    const elapsed = Date.now() - lastScrollSave;
+    if (elapsed >= 100) save();
+    else scrollTimer = setTimeout(save,100-elapsed);
   }
 }, { passive: true });
 
@@ -1487,28 +1660,30 @@ async function openFile(file) {
     return;
   }
   opening = true;
-  $('startOpenBtn').textContent = 'Megnyitás…';
+  stopVisual();
+  $('startOpenBtn').textContent = 'Megnyitás és mentés…';
   try {
     let persistent;
     try { persistent = navigator.storage?.persist?.().catch(() => false); }
     catch { /* A tartós tárhely engedélye nélkül is használható az IndexedDB. */ }
-    const archive = { name: file.name, buffer: await file.arrayBuffer() };
+    const id = stamp();
+    const archive = { name: file.name, buffer: await file.arrayBuffer(), edition:id };
     const parsed = await parseEpub(archive);
+    // Még a megnyitás befejezése előtt indítjuk az archívum tényleges tárolását.
+    const initial = { chapter:0, wordIndex:null, fragmentOffset:0, top:0, ratio:0, width:0, edition:id,
+      settings:{...settings}, bookmarks:[], savedAt:stamp() };
+    // A megnyitott könyv már az első oldalon rendelkezzen tartós másolattal.
+    const backends = await persistBook(archive,initial);
     await openBook(parsed);
-    const id = Date.now();
-    try {
-      if (!db) await connect();
-      await transaction('readwrite', store => {
-        store.put(archive, ARCHIVE);
-        store.put({ ...snapshot(), edition: id }, STATE);
-      });
+    savedBackends = backends;
+    if (savedBackends.idb || savedBackends.cache || savedBackends.local) {
       edition = id;
       save();
       $('storageStatus').textContent = 'Az EPUB mentve a böngészőben.';
       persistent?.then(granted => {
         if (edition === id && granted) $('storageStatus').textContent = 'Az EPUB tartós tárhelyre mentve.';
       });
-    } catch (error) {
+    } else {
       $('storageStatus').textContent = 'Nincs mentve.';
       showError('Az EPUB mentése sikertelen. A könyv csak most olvasható.');
     }
