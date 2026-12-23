@@ -377,7 +377,7 @@
         <div class="preview-line" id="previewLine" aria-hidden="true"></div>
         <div class="error-line" id="errorLine" role="alert"></div>
       </div>
-      <div class="main-line" id="mainLine" role="status" aria-live="polite" aria-label="Kijelző">0</div>
+      <div class="main-line" id="mainLine" role="status" aria-live="polite" aria-label="Kijelző">000</div>
     </div>
 
     <div class="row-settings">
@@ -1459,11 +1459,12 @@
     return {sign: t.c < 0n ? "−" : "", intPart:intPart, fracPart:fracPart};
   }
   function groupDigits(s, size, fromRight){
-    if(s.length <= size){ return s; }
+    if(s.length <= size){ return fromRight ? s.padStart(size, "0") : s; }
     var parts = [];
     if(fromRight){
       var i = s.length;
       while(i > 0){ parts.unshift(s.slice(Math.max(0, i - size), i)); i -= size; }
+      parts[0] = parts[0].padStart(size, "0");
     } else {
       for(var j = 0; j < s.length; j += size){ parts.push(s.slice(j, j + size)); }
     }
@@ -1594,7 +1595,7 @@
     } else if(expr === ""){
       exprLine.textContent = "";
       exprLine.className = "expr-line";
-      mainText = "0";
+      mainText = "000";
     } else {
       exprLine.textContent = "";
       exprLine.className = "expr-line";
