@@ -84,39 +84,6 @@
     justify-content:flex-end;
     gap:2px;
   }
-  .display-top{
-    display:flex;
-    align-items:flex-start;
-    gap:10px;
-    min-height:24px;
-  }
-  .badge{
-    font-size:12px;
-    font-weight:700;
-    letter-spacing:.04em;
-    color:var(--accent-strong);
-    background:var(--accent-soft);
-    border-radius:999px;
-    padding:3px 9px;
-    white-space:nowrap;
-    flex:none;
-  }
-  .badge[hidden]{display:none}
-  .expr-line{
-    flex:1;
-    min-width:0;
-    text-align:right;
-    color:var(--muted);
-    font-size:17px;
-    line-height:1.35;
-    min-height:24px;
-    max-height:96px;
-    overflow-y:auto;
-    overflow-x:hidden;
-    word-break:break-all;
-    direction:ltr;
-  }
-  .expr-line.long{text-align:left;font-size:15px}
   .main-line{
     text-align:right;
     font-size:44px;
@@ -139,20 +106,6 @@
     font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
     line-height:1.55;
   }
-  .preview-line{
-    text-align:right;
-    color:var(--accent-strong);
-    font-size:19px;
-    font-weight:600;
-    line-height:1.4;
-    min-height:26px;
-    max-height:96px;
-    overflow-y:auto;
-    overflow-x:hidden;
-    word-break:break-all;
-    font-variant-numeric:tabular-nums;
-  }
-  .preview-line.long{text-align:left;font-size:15px}
   .error-line{
     text-align:right;
     color:var(--danger);
@@ -326,7 +279,7 @@
   @media (prefers-reduced-motion:reduce){
     button:active{transform:none}
   }
-  /* Keep the display and each of its scrollable rows stable while calculating. */
+  /* The entire fixed-height display is reserved for the number or expression. */
   .display{
     position:sticky;top:env(safe-area-inset-top,0px);z-index:10;
     box-shadow:0 4px 12px rgba(0,0,0,.12);
@@ -335,21 +288,16 @@
     min-height:0;max-height:none;min-width:0;overflow:hidden;
     display:grid;
     grid-template-columns:minmax(0,1fr);
-    grid-template-rows:28px minmax(0,1fr);
-    grid-template-areas:"expression" "result";
-    padding-bottom:6px;
+    grid-template-rows:minmax(0,1fr);
+    grid-template-areas:"result";
+    padding-top:6px;padding-bottom:6px;
     justify-content:stretch;align-content:stretch;
   }
-  .display-top{grid-area:expression;min-height:0;min-width:0;overflow:hidden}
-  .main-line{grid-area:result}
   /* Wrap at spaces between digit groups, never inside a group that fits. */
-  .main-line,.preview-line{word-break:normal;white-space:normal}
-  .display-top .expr-line,.display-top .preview-line,.display-top .error-line{flex:1;height:100%}
-  .preview-line{line-height:1.35}
-  .expr-line:empty,.preview-line:empty,.error-line:empty{display:none}
-  .display-top:has(.error-line:not(:empty)) .expr-line,
-  .display-top:has(.error-line:not(:empty)) .preview-line{display:none}
-  .expr-line,.main-line,.preview-line,.error-line{
+  .main-line{grid-area:result;word-break:normal;white-space:normal}
+  .error-line{grid-area:result;align-self:start;z-index:1;background:var(--card-2);padding:4px 0}
+  .error-line:empty{display:none}
+  .main-line,.error-line{
     min-height:0;min-width:0;max-height:none;max-width:100%;
     overflow-y:auto;overflow-x:hidden;
     overflow-wrap:anywhere;overscroll-behavior:contain;
@@ -360,7 +308,6 @@
       padding:6px 10px;
       height:clamp(130px,38vh,180px);
       height:clamp(130px,38svh,180px);
-      grid-template-rows:24px minmax(0,1fr);
     }
     .main-line{font-size:28px}
   }
@@ -370,14 +317,8 @@
 <main>
   <section class="calc" aria-label="Számológép">
     <div class="display">
-      <div class="display-top">
-        <span class="badge" id="memBadge" hidden>M</span>
-        <span class="badge" id="angleBadge">DEG</span>
-        <div class="expr-line" id="exprLine" aria-hidden="true"></div>
-        <div class="preview-line" id="previewLine" aria-hidden="true"></div>
-        <div class="error-line" id="errorLine" role="alert"></div>
-      </div>
       <div class="main-line" id="mainLine" role="status" aria-live="polite" aria-label="Kijelző">000</div>
+      <div class="error-line" id="errorLine" role="alert"></div>
     </div>
 
     <div class="row-settings">
@@ -501,12 +442,8 @@
   var inv = false;
   var errorMsg = "";
 
-  var exprLine = document.getElementById("exprLine");
   var mainLine = document.getElementById("mainLine");
-  var previewLine = document.getElementById("previewLine");
   var errorLine = document.getElementById("errorLine");
-  var memBadge = document.getElementById("memBadge");
-  var angleBadge = document.getElementById("angleBadge");
   var angleBtn = document.getElementById("angleBtn");
   var invBtn = document.getElementById("invBtn");
   var copyBtn = document.getElementById("copyBtn");
@@ -1518,8 +1455,6 @@
   }
 
   /* ================= Megjelenítés ================= */
-  var previewTimer = null;
-  var previewToken = 0;
 
   function mainClassFor(text){
     var len = text.length;
@@ -1572,68 +1507,20 @@
   function render(){
     scheduleSave();
     errorLine.textContent = errorMsg;
-    angleBadge.textContent = angleMode;
     angleBtn.textContent = angleMode;
-    if(memory === null){
-      memBadge.hidden = true;
-    } else {
-      memBadge.hidden = false;
-      memBadge.textContent = "M";
-      memBadge.title = "Memória: " + digitStats(memory).total.toLocaleString("hu-HU") + " számjegy";
-    }
 
     var mainText;
-    previewToken++;
-    if(previewTimer){ clearTimeout(previewTimer); previewTimer = null; }
-    previewLine.textContent = "";
-    previewLine.className = "preview-line";
-
     if(justEvaluated && lastResult !== null){
-      exprLine.textContent = lastExprDisplay + " =";
-      exprLine.className = "expr-line" + (lastExprDisplay.length > 60 ? " long" : "");
       mainText = (lastExact ? "" : "≈ ") + formatGrouped(lastResult);
     } else if(expr === ""){
-      exprLine.textContent = "";
-      exprLine.className = "expr-line";
       mainText = "000";
     } else {
-      exprLine.textContent = "";
-      exprLine.className = "expr-line";
       var numericLiteral = /^-?\d+(?:\.\d*)?$/.test(expr);
       mainText = numericLiteral ? displayGroupedLiteral(expr) : displayExpr(expr);
-      if(!/^-?[0-9.]+$/.test(expr)){
-        schedulePreview();
-      }
     }
     mainLine.textContent = mainText;
     mainLine.className = mainClassFor(mainText);
     mainLine.scrollTop = mainLine.scrollHeight;
-    exprLine.scrollTop = exprLine.scrollHeight;
-  }
-
-  function schedulePreview(){
-    var snapshot = expr;
-    var token = previewToken;
-    if(snapshot.length > 20000){ return; }
-    // Nagyon drága előnézetet nem számolunk minden billentyűre;
-    // az egyenlőségjel ilyenkor is a teljes eredményt adja.
-    var factMatch = /([0-9]{4,})!/.exec(snapshot);
-    if(factMatch && parseInt(factMatch[1], 10) > 3000){ return; }
-    if(/\^\s*\(?\s*[0-9]{6,}/.test(snapshot)){ return; }
-    previewTimer = setTimeout(function(){
-      if(token !== previewToken || expr !== snapshot || justEvaluated){ return; }
-      try{
-        var v = evaluateExpression(autoClose(snapshot));
-        var exact = v.ex && !baseApprox;
-        var fin = finalizeVal(val(v.c, v.e, exact));
-        var text = "= " + (exact ? "" : "≈ ") + formatGrouped(fin);
-        previewLine.textContent = text;
-        previewLine.className = "preview-line" + (text.length > 40 ? " long" : "");
-        previewLine.scrollTop = previewLine.scrollHeight;
-      }catch(e){
-        previewLine.textContent = "";
-      }
-    }, 180);
   }
 
   /* ================= Bevitel ================= */
@@ -1865,7 +1752,7 @@
       var stamp = now.getFullYear()+"-"+pad(now.getMonth()+1)+"-"+pad(now.getDate())+"_"+pad(now.getHours())+"-"+pad(now.getMinutes())+"-"+pad(now.getSeconds());
       var esc = function(x){return String(x).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");};
       var fields = {STAMP:stamp,TIME:now.toLocaleString("hu-HU"),EXPR:expression,RESULT:formatPlain(v,false),NOTE:"Precision: "+precision+" significant digits. "+(v.ex?"Exact result.":"Approximate result.")};
-      var html = "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n    <meta charset=\"UTF-8\">\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n    <title>Calculator Result - __STAMP__</title>\n    <style>\n        body { font-family: sans-serif; padding: 20px; background-color: #f4f4f4; }\n        .container { max-width: 800px; margin: 0 auto; background-color: #fff; padding: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }\n        h1 { color: #333; border-bottom: 2px solid #ccc; padding-bottom: 10px; }\n        .timestamp { color: #777; font-size: 0.9em; margin-bottom: 20px; }\n        .history-box { \n            color: #555; \n            margin-bottom: 20px; \n            white-space: pre-wrap; \n            word-break: break-all;\n            background-color: #f9f9f9;\n            padding: 10px;\n            border-radius: 4px;\n            font-family: monospace;\n        }\n        .result-box { background-color: #eee; padding: 15px; border-radius: 5px; font-size: 1.5em; font-family: monospace; overflow-x: auto; white-space: pre-wrap; word-break: break-all; }\n        .note { margin-top: 15px; font-size: 0.8em; color: #999; }\n    </style>\n</head>\n<body>\n    <div class=\"container\">\n        <h1>Big Precision Calculator Result</h1><div style=\"font-size:16px;font-weight:bold;margin:12px 0;overflow-wrap:anywhere\">Program ID : f7ba3d5f26ddc675</div>\n        <div class=\"timestamp\">Timestamp: __TIME__</div>\n        \n        <p><strong>Calculation:</strong></p>\n        <div class=\"history-box\">__EXPR__</div> \n        \n        <p><strong>Final Result:</strong></p>\n        <div class=\"result-box\">__RESULT__</div>\n        \n        <p class=\"note\">__NOTE__</p>\n    </div>\n</body>\n</html>".replace(/__(STAMP|TIME|EXPR|RESULT|NOTE)__/g,function(_,k){return esc(fields[k]);});
+      var html = "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n    <meta charset=\"UTF-8\">\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n    <title>Calculator Result</title>\n    <style>\n        body { font-family: sans-serif; padding: 20px; background-color: #f4f4f4; }\n        .container { max-width: 800px; margin: 0 auto; background-color: #fff; padding: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }\n        h1 { color: #333; border-bottom: 2px solid #ccc; padding-bottom: 10px; }\n        .timestamp { color: #777; font-size: 0.9em; margin-bottom: 20px; }\n        .history-box { \n            color: #555; \n            margin-bottom: 20px; \n            white-space: pre-wrap; \n            word-break: break-all;\n            background-color: #f9f9f9;\n            padding: 10px;\n            border-radius: 4px;\n            font-family: monospace;\n        }\n        .result-box { background-color: #eee; padding: 15px; border-radius: 5px; font-size: 1.5em; font-family: monospace; overflow-x: auto; white-space: pre-wrap; word-break: break-all; }\n        .note { margin-top: 15px; font-size: 0.8em; color: #999; }\n    </style>\n</head>\n<body>\n    <div class=\"container\">\n        <h1>Calculator Result</h1><div style=\"font-size:16px;font-weight:bold;margin:12px 0;overflow-wrap:anywhere\">Program ID : f7ba3d5f26ddc675</div>\n        <div class=\"timestamp\">Timestamp: __TIME__</div>\n        \n        <p><strong>Calculation:</strong></p>\n        <div class=\"history-box\">__EXPR__</div> \n        \n        <p><strong>Final Result:</strong></p>\n        <div class=\"result-box\">__RESULT__</div>\n        \n        <p class=\"note\">__NOTE__</p>\n    </div>\n</body>\n</html>".replace(/__(STAMP|TIME|EXPR|RESULT|NOTE)__/g,function(_,k){return esc(fields[k]);});
       var url = URL.createObjectURL(new Blob([html],{type:"text/html;charset=utf-8"}));
       var a = document.createElement("a"); a.href=url; a.download="calculator_result_"+stamp+".html"; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function(){URL.revokeObjectURL(url);},30000);
     } catch(e){errorMsg=e instanceof CalcError?e.message:"A HTML mentés sikertelen";render();}
