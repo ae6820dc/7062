@@ -283,7 +283,7 @@
   }
   /* The entire fixed-height display is reserved for the number or expression. */
   .display{
-    position:sticky;top:env(safe-area-inset-top,0px);z-index:10;
+    position:sticky;top:calc(10px + env(safe-area-inset-top,0px));z-index:10;
     box-shadow:0 4px 12px rgba(0,0,0,.12);
     height:clamp(168px,26vh,240px);
     height:clamp(168px,26svh,240px);
