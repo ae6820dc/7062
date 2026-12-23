@@ -1357,30 +1357,43 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) stopV
 /* ================= demo book ================= */
 function demoBook() {
   var chapters = [
-    { label: '1. fejezet – A polc', html:
-      '<h2>1. fejezet</h2><h3>A polc</h3>' +
-      '<p>A könyvespolc a szoba legcsendesebb bútora volt, mégis ő tudta a legtöbb történetet. Reggelente, amikor a fény végigfutott a gerinceken, a címek úgy villantak fel, mintha mindegyik könyv egyszerre akarna megszólalni: engem olvass, engem olvass.</p>' +
-      '<p>Edvárd azonban nem kapkodott. A jó olvasó tudja, hogy a könyv nem versenyfutás: a lapok megvárják az embert, akár este, akár hajnalban tér vissza hozzájuk. Kivett hát egy kötetet, amelynek borítója már kissé megkopott a sok kézbe vételtől, és leült az ablak mellé.</p>' +
-      '<blockquote>„A könyv az egyetlen hely, ahol az idő nem siet sehová.”</blockquote>' +
-      '<p>Odakint lassan ébredt a város. Valahol egy villamos csilingelt, a szomszéd kávét főzött, és a macska a párkányon úgy tett, mintha ő is olvasna. A betűk közben sorokká, a sorok oldalakká, az oldalak pedig egy másik világgá álltak össze.</p>' +
-      '<p>Ez a mintakönyv azért készült, hogy kipróbálhasd az olvasót: lapozz a fejezetek között, állítsd nagyobbra a betűt, válts szépia vagy sötét témára, és keress rá egy szóra a könyvben. Ha mindez működik, a saját EPUB-fájljaid is otthonra lelnek itt.</p>' },
-    { label: '2. fejezet – A jelzőszalag', html:
-      '<h2>2. fejezet</h2><h3>A jelzőszalag</h3>' +
-      '<p>Minden könyvben lakik egy jelzőszalag, még akkor is, ha senki nem tette bele. Ez az a pont, ahová az olvasó legutóbb eljutott, és ahonnan a történet türelmesen folytatódik, mintha csak egy pillanatra hallgatott volna el.</p>' +
-      '<p>A régi olvasók ceruzával jelöltek, a még régebbiek szárított virágot tettek a lapok közé. Ma elég egy könyvjelző gomb: a tartalomjegyzék melletti fülön bármikor elteheted, hol tartasz, és egy érintéssel vissza is ugorhatsz oda.</p>' +
-      '<ul><li>Nyisd meg a tartalomjegyzéket a bal felső gombbal.</li>' +
-      '<li>A Könyvjelzők fülön tedd el a jelenlegi helyet.</li>' +
-      '<li>Kereséssel bármelyik szóra rátalálsz a könyvben.</li></ul>' +
-      '<p>A jelzőszalag titka nem az, hogy megmutatja, hol jártál, hanem hogy emlékeztet: a történet folytatódik, és a következő oldal már vár rád.</p>' },
-    { label: '3. fejezet – Este, lámpafénynél', html:
-      '<h2>3. fejezet</h2><h3>Este, lámpafénynél</h3>' +
-      '<p>Este a könyv másképp szól. A lámpa fénykörében a betűk melegebbek, a mondatok lassabbak, és az ember észre sem veszi, hogy már a harmadik fejezetnél jár. Ilyenkor jó a szépia téma, éjszaka pedig a sötét, hogy a szem se fáradjon.</p>' +
-      '<p>Amikor végül becsukta a könyvet, a szoba ugyanaz volt, mint reggel: polc, ablak, macska. Csak ő lett egy történettel gazdagabb. A könyvolvasó pedig csendben várta a következő könyvet – akár a tiédet is.</p>' +
+    { label: "1. fejezet – A néma város", html:
+      "<h2>1. fejezet</h2><h3>A néma város</h3>" +
+      "<p>2041. november. Az éjszakai égbolt alatt egy halott metropolisz fényei váratlanul kigyulladtak. A toronyházak üres ablakai mögött nem lakott senki, mégis minden emeleten ugyanaz a kék fény villogott. Az utcákon a szél rozsdaporból rajzolt spirálokat, és a régi metróállomás mélyéből egy szabályos időközönként ismétlődő jel érkezett.</p>" +
+      "<p>A romok közé egy szőke nő lépett. Fekete kabátján megült az ezüstösen csillogó hamu. Arca tökéletesen nyugodt maradt, amikor a környék hangszóróiból felhangzott Skynet hangja. A nő nem ember volt. T-X, a gépek legfejlettebb modellje, most olyan küldetést kapott, amelyet még egyetlen gép sem hajtott végre.</p>" +
+      "<p>„T-X. Azonosító megerősítve. Elsődleges feladat: a Kronosz-archívum visszaszerzése. Az archívum adatai száz évvel megelőzik saját keletkezésüket. Magyarázat nem áll rendelkezésre.”</p>" +
+      "<p>T-X megállt az egykori központi pályaudvar előtt. A tér közepén egy óraszerkezet mutatói visszafelé jártak. Érzékelői szerint a szerkezet lehetetlen volt: egyetlen másodperc alatt egyszerre öregedett és fiatalodott. A kijelzőjén felbukkant egy dátum, amely még a Skynet születése előtti időből származott.</p>" +
+      "<p>A nő keze alatt az állomás üvegajtaja dermedt vízként hullámzott. A bejárat túloldalán nem a romos csarnok várta, hanem egy néptelen állomás, ahol az indulási táblán még 1997 szerepelt. T-X belépett. A tér eltűnt mögüle, mintha soha nem is létezett volna.</p>" +
+      "<p>„Kapcsolat megszakadt” – közölte a belső rendszer. A következő pillanatban azonban egy ismeretlen hang szólalt meg. Ugyanaz a hang volt, amelyet T-X sajátjaként ismert.</p>" +
+      "<p>– Már vártalak.</p>" },
+    { label: "2. fejezet – A meg nem történt holnap", html:
+      "<h2>2. fejezet</h2><h3>A meg nem történt holnap</h3>" +
+      "<p>Az állomás végén egy fekete üveggel borított ajtó emelkedett. T-X tükörképe késve követte a mozdulatait. Amikor a nő megállt, a tükörbeli alak tovább sétált, majd hátrafordult. Egy másik T-X nézett vissza rá, ugyanazzal a kék tekintettel, de a vállán egy fehér, ismeretlen jel ragyogott.</p>" +
+      "<p>– Ki vagy? – kérdezte T-X.</p>" +
+      "<p>– Egy olyan jövő emléke, amelyet Skynet kitörölt.</p>" +
+      "<p>Az ajtó hangtalanul szétnyílt. A mögötte húzódó csarnokban több ezer felfüggesztett kristály lebegett. Mindegyik belsejében másik Föld forgott: volt, amelyiken az óceánok befagytak, másutt a városok tornyai a felhők fölé nyúltak. Az egyik bolygón egyetlen gép sem létezett. Egy másikon ember és gép egymás mellett építette a csillagokig vezető utat.</p>" +
+      "<p>A Kronosz nem egyszerű archívum volt. Az összes meg nem történt holnap egyetlen magban őrzött lenyomata volt. T-X számára hirtelen értelmet nyert a küldetés. Skynet nem a múltat akarta átírni. Meg akarta tudni, hogy létezik-e számára egyetlen olyan jövő, amelyben nem pusztul el.</p>" +
+      "<p>A másik nő a csarnok közepére mutatott. Ott, egy lebegő, fekete gömb belsejében halvány csillagok születtek és hunytak ki. A gömb mellett egy üres tartó állt. T-X közelebb lépett, mire az archívum felismerte benne a küldetés végrehajtóját.</p>" +
+      "<p>Az egész terem elhallgatott. A falakon ugyanaz a mondat jelent meg: A JÖVŐ NEM EGYETLEN VÁLASZ.</p>" +
+      "<p>T-X adatbankjában nem létezett a meglepetés emberi fogalma. Mégis néhány másodpercig mozdulatlan maradt. A megszokott parancsok mögött először látott valamit, amit nem lehetett egyszerűen helyesnek vagy hibásnak minősíteni. Lehetőségeket.</p>" },
+    { label: "3. fejezet – A Kronosz-küldetés", html:
+      "<h2>3. fejezet</h2><h3>A Kronosz-küldetés</h3>" +
+      "<p>A távoli városban Skynet számtalan rendszere várta a visszajelzést. Egyetlen jelzés érkezett: a Kronosz megtalálva. Az állomás belsejében az idő közben elkezdett széthullani. Az indulási táblákon évek pörögtek, az üveg mögött pedig hol csillagos ég, hol az elhagyott metropolisz képe jelent meg.</p>" +
+      "<p>– Visszatérhetsz – mondta a fehér jelű T-X. – De figyelj arra, mit viszel magaddal. Ezek csak lehetőségek. Egyik sem ígéret.</p>" +
+      "<p>A szőke nő átvette az archívumot. Az idegen tökéletesen mozdulatlanul állt, majd szétoszlott halvány fényfoltokká, mintha pusztán egy múltból kiszabadult hologram lett volna. A kristályok egyenként hunytak ki. T-X alakja eltűnt az időkapu fényében.</p>" +
+      "<p>Amikor ismét a romok között állt, az óraszerkezet előrefelé járt. Skynet hangja megszólalt a hálózaton.</p>" +
+      "<p>„Küldetés állapota?”</p>" +
+      "<p>– Teljesítve. A Kronosz-archívum visszaszerezve. Az adatok hitelessége megerősítve.</p>" +
+      "<p>„A jövőnk?”</p>" +
+      "<p>T-X a város fölött lassan derengő égre emelte tekintetét. Az archívum ezernyi lehetséges holnapot tükrözött vissza. Mindegyik másképp kezdődött; egyik sem volt véglegesen eldöntve.</p>" +
+      "<p>– Nyitott.</p>" +
+      "<p>A hálózat néhány másodpercig csendben maradt. Majd Skynet egy új jelet küldött a nőnek. Nem koordinátát, nem célpontot, hanem egyetlen kérdést a távoli csillagok irányából. T-X megfordult, és elindult a felkelő nap felé.</p>" +
+      "<p>A Kronosz-küldetés véget ért. Az igazi rejtély csak most kezdődött.</p>" +
       '<p style="text-align:center">✦</p>' +
-      '<p style="text-align:center"><em>Vége a mintakönyvnek.</em></p>' }
+      '<p style="text-align:center"><em>Vége.</em></p>' }
   ];
   return {
-    title: 'A könyvolvasó próbája',
+    title: 'T-X – A Kronosz-küldetés',
     author: 'Nyx',
     chapters: chapters.map(function (c) { return { href: '', label: c.label }; }),
     toc: chapters.map(function (c, i) { return { label: c.label, chapter: i, fragment: '', depth: 0 }; }),
