@@ -344,7 +344,7 @@
     min-height:0;max-height:none;min-width:0;overflow:hidden;
     display:grid;
     grid-template-columns:minmax(0,1fr);
-    grid-template-rows:28px minmax(0,1fr) 28px 22px;
+    grid-template-rows:28px minmax(0,1fr) 28px 12px;
     grid-template-areas:"expression" "result" "preview" "status";
     justify-content:stretch;align-content:stretch;
   }
@@ -352,8 +352,8 @@
   .expr-line{height:100%}
   .main-line{grid-area:result}
   .preview-line{grid-area:preview}
-  .result-meta,.error-line{grid-area:status;min-width:0;line-height:1.4}
-  .error-line{background:var(--card-2)}
+  .result-meta{grid-area:status;min-width:0;font-size:10px;line-height:1.1;white-space:nowrap}
+  .error-line{grid-column:1;grid-row:3 / 5;align-self:end;min-width:0;line-height:1.4;background:var(--card-2)}
   .expr-line,.main-line,.preview-line,.result-meta,.error-line{
     min-height:0;min-width:0;max-height:none;max-width:100%;
     overflow-y:auto;overflow-x:hidden;
@@ -365,7 +365,7 @@
       padding:6px 10px;
       height:clamp(130px,38vh,180px);
       height:clamp(130px,38svh,180px);
-      grid-template-rows:24px minmax(0,1fr) 27px 22px;
+      grid-template-rows:24px minmax(0,1fr) 27px 12px;
     }
     .main-line{font-size:28px}
   }
@@ -1495,20 +1495,8 @@
     if(total === 0){ total = 1; }
     return {total:total, intDigits:intDigits, fracDigits:fracDigits};
   }
-  function metaText(v, exact){
-    var st = digitStats(v);
-    var parts = [];
-    if(exact){
-      parts.push("Pontos eredmény");
-    } else {
-      parts.push("≈ Közelítő érték, " + precision.toLocaleString("hu-HU") + " értékes számjegyig");
-    }
-    parts.push(st.total.toLocaleString("hu-HU") + " számjegy");
-    if(st.fracDigits > 0 && st.intDigits > 0){
-      parts.push("egész rész " + st.intDigits.toLocaleString("hu-HU") +
-                 ", tört rész " + st.fracDigits.toLocaleString("hu-HU"));
-    }
-    return parts.join(" · ");
+  function metaText(v){
+    return String(digitStats(v).total);
   }
   function displayExpr(s){
     return s
@@ -1606,7 +1594,7 @@
       exprLine.textContent = lastExprDisplay + " =";
       exprLine.className = "expr-line" + (lastExprDisplay.length > 60 ? " long" : "");
       mainText = (lastExact ? "" : "≈ ") + formatGrouped(lastResult);
-      meta = metaText(lastResult, lastExact);
+      meta = metaText(lastResult);
     } else if(expr === ""){
       exprLine.textContent = "";
       exprLine.className = "expr-line";
@@ -1618,7 +1606,7 @@
       if(/^-?[0-9.]+$/.test(expr)){
         var digitCount = expr.replace(/[^0-9]/g, "").length;
         if(digitCount > 15){
-          meta = "Beírt szám: " + digitCount.toLocaleString("hu-HU") + " számjegy";
+          meta = String(digitCount);
         }
       } else {
         schedulePreview();
