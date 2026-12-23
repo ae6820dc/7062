@@ -59672,11 +59672,11 @@ zúzott kő	金属|jīn shǔ;钃|shǔ</script>
   q.addEventListener('input', function(){
     prefixOnly = false;
     clearTimeout(debounce);
-    debounce = setTimeout(search, 110);
+    debounce = setTimeout(searchKeepingPosition, 110, q);
   });
-  function searchFromButton(button){
+  function searchKeepingPosition(control){
     clearTimeout(debounce);
-    var bar = button.closest('.searchbox');
+    var bar = control.closest('.searchbox');
     var target = window.scrollY;
     if (bar) {
       // Measure the unstuck bar so even a short result can keep it in place.
@@ -59696,7 +59696,7 @@ zúzott kő	金属|jīn shǔ;钃|shǔ</script>
   clearBtn.addEventListener('click', function(){
     q.value = '';
     prefixOnly = false;
-    searchFromButton(this);
+    searchKeepingPosition(this);
     q.focus({preventScroll: true});
   });
   moreBtn.addEventListener('click', function(){
@@ -59728,7 +59728,7 @@ zúzott kő	金属|jīn shǔ;钃|shǔ</script>
     document.getElementById('dirZh').setAttribute('aria-pressed', d === 'zh' ? 'true' : 'false');
     q.placeholder = d === 'hu' ? 'Írj be egy szót… pl. szeretet' : 'Írásjegy vagy pinyin… pl. 朋友 vagy pengyou';
     renderLetters();
-    searchFromButton(button);
+    searchKeepingPosition(button);
     q.focus({preventScroll: true});
   }
   document.getElementById('dirHu').addEventListener('click', function(){ setDir('hu', this); });
@@ -59738,7 +59738,7 @@ zúzott kő	金属|jīn shǔ;钃|shǔ</script>
     var idx = Math.floor(Math.random() * HU.length);
     q.value = dir === 'hu' ? HU[idx] : firstSimp(ZH[idx]);
     prefixOnly = false;
-    searchFromButton(this);
+    searchKeepingPosition(this);
   });
 
   var nav = document.getElementById('letters');
@@ -59747,7 +59747,7 @@ zúzott kő	金属|jīn shǔ;钃|shǔ</script>
     if (!b) return;
     q.value = b.dataset.letter;
     prefixOnly = true;
-    searchFromButton(b);
+    searchKeepingPosition(b);
   });
 
   results.addEventListener('click', function(ev){
@@ -59755,7 +59755,7 @@ zúzott kő	金属|jīn shǔ;钃|shǔ</script>
     if (chip){
       q.value = chip.dataset.word;
       prefixOnly = false;
-      searchFromButton(chip);
+      searchKeepingPosition(chip);
       q.focus({preventScroll: true});
       return;
     }
@@ -59785,7 +59785,7 @@ zúzott kő	金属|jīn shǔ;钃|shǔ</script>
 
   document.addEventListener('keydown', function(ev){
     if (ev.key === '/' && document.activeElement !== q){ ev.preventDefault(); q.focus(); }
-    if (ev.key === 'Escape' && document.activeElement === q){ q.value=''; prefixOnly=false; search(); }
+    if (ev.key === 'Escape' && document.activeElement === q){ q.value=''; prefixOnly=false; searchKeepingPosition(q); }
   });
 
   renderLetters();

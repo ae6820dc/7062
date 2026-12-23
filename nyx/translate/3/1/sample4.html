@@ -95258,11 +95258,11 @@ zűrzavart teremt	überladen; der Engel; Störechos; Störzeichen; Störflecke; 
   q.addEventListener('input', function(){
     prefixOnly = false;
     clearTimeout(debounce);
-    debounce = setTimeout(search, 110);
+    debounce = setTimeout(searchKeepingPosition, 110, q);
   });
-  function searchFromButton(button){
+  function searchKeepingPosition(control){
     clearTimeout(debounce);
-    var bar = button.closest('.searchbox');
+    var bar = control.closest('.searchbox');
     var target = window.scrollY;
     if (bar) {
       // Measure the unstuck bar so even a short result can keep it in place.
@@ -95282,7 +95282,7 @@ zűrzavart teremt	überladen; der Engel; Störechos; Störzeichen; Störflecke; 
   clearBtn.addEventListener('click', function(){
     q.value = '';
     prefixOnly = false;
-    searchFromButton(this);
+    searchKeepingPosition(this);
     q.focus({preventScroll: true});
   });
   moreBtn.addEventListener('click', function(){
@@ -95314,7 +95314,7 @@ zűrzavart teremt	überladen; der Engel; Störechos; Störzeichen; Störflecke; 
     document.getElementById('dirDe').setAttribute('aria-pressed', d === 'de' ? 'true' : 'false');
     q.placeholder = d === 'hu' ? 'Írj be egy szót… pl. szeretet' : 'Schreib ein Wort… z. B. Liebe';
     renderLetters();
-    searchFromButton(button);
+    searchKeepingPosition(button);
     q.focus({preventScroll: true});
   }
   document.getElementById('dirHu').addEventListener('click', function(){ setDir('hu', this); });
@@ -95324,7 +95324,7 @@ zűrzavart teremt	überladen; der Engel; Störechos; Störzeichen; Störflecke; 
     var idx = Math.floor(Math.random() * HU.length);
     q.value = dir === 'hu' ? HU[idx] : stripArt(DE[idx].split('; ')[0]);
     prefixOnly = false;
-    searchFromButton(this);
+    searchKeepingPosition(this);
   });
 
   var nav = document.getElementById('letters');
@@ -95333,7 +95333,7 @@ zűrzavart teremt	überladen; der Engel; Störechos; Störzeichen; Störflecke; 
     if (!b) return;
     q.value = b.dataset.letter;
     prefixOnly = true;
-    searchFromButton(b);
+    searchKeepingPosition(b);
   });
 
   results.addEventListener('click', function(ev){
@@ -95341,7 +95341,7 @@ zűrzavart teremt	überladen; der Engel; Störechos; Störzeichen; Störflecke; 
     if (chip){
       q.value = chip.dataset.word;
       prefixOnly = false;
-      searchFromButton(chip);
+      searchKeepingPosition(chip);
       q.focus({preventScroll: true});
       return;
     }
@@ -95372,7 +95372,7 @@ zűrzavart teremt	überladen; der Engel; Störechos; Störzeichen; Störflecke; 
 
   document.addEventListener('keydown', function(ev){
     if (ev.key === '/' && document.activeElement !== q){ ev.preventDefault(); q.focus(); }
-    if (ev.key === 'Escape' && document.activeElement === q){ q.value=''; prefixOnly=false; search(); }
+    if (ev.key === 'Escape' && document.activeElement === q){ q.value=''; prefixOnly=false; searchKeepingPosition(q); }
   });
 
   renderLetters();

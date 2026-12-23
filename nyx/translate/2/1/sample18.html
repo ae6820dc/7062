@@ -140328,11 +140328,11 @@ zűrzavart teremt	to clutter
   q.addEventListener('input', function(){
     prefixOnly = false;
     clearTimeout(debounce);
-    debounce = setTimeout(search, 110);
+    debounce = setTimeout(searchKeepingPosition, 110, q);
   });
-  function searchFromButton(button){
+  function searchKeepingPosition(control){
     clearTimeout(debounce);
-    var bar = button.closest('.searchbox');
+    var bar = control.closest('.searchbox');
     var target = window.scrollY;
     if (bar) {
       // Measure the unstuck bar so even a short result can keep it in place.
@@ -140352,7 +140352,7 @@ zűrzavart teremt	to clutter
   clearBtn.addEventListener('click', function(){
     q.value = '';
     prefixOnly = false;
-    searchFromButton(this);
+    searchKeepingPosition(this);
     q.focus({preventScroll: true});
   });
   moreBtn.addEventListener('click', function(){
@@ -140373,7 +140373,7 @@ zűrzavart teremt	to clutter
     document.getElementById('dirHu').setAttribute('aria-pressed', d === 'hu' ? 'true' : 'false');
     document.getElementById('dirEn').setAttribute('aria-pressed', d === 'en' ? 'true' : 'false');
     q.placeholder = d === 'hu' ? 'Írj be egy szót… pl. szeretet' : 'Type a word… e.g. love';
-    searchFromButton(button);
+    searchKeepingPosition(button);
     q.focus({preventScroll: true});
   }
   document.getElementById('dirHu').addEventListener('click', function(){ setDir('hu', this); });
@@ -140383,7 +140383,7 @@ zűrzavart teremt	to clutter
     var idx = Math.floor(Math.random() * HU.length);
     q.value = dir === 'hu' ? HU[idx] : EN[idx].split('; ')[0];
     prefixOnly = false;
-    searchFromButton(this);
+    searchKeepingPosition(this);
   });
 
   // Letter index
@@ -140398,7 +140398,7 @@ zűrzavart teremt	to clutter
     if (dir !== 'hu') setDirSilent('hu');
     q.value = b.dataset.letter;
     prefixOnly = true;
-    searchFromButton(b);
+    searchKeepingPosition(b);
   });
   function setDirSilent(d){
     dir = d;
@@ -140412,7 +140412,7 @@ zűrzavart teremt	to clutter
     if (chip){
       q.value = chip.dataset.word;
       prefixOnly = false;
-      searchFromButton(chip);
+      searchKeepingPosition(chip);
       q.focus({preventScroll: true});
       return;
     }
@@ -140443,7 +140443,7 @@ zűrzavart teremt	to clutter
 
   document.addEventListener('keydown', function(ev){
     if (ev.key === '/' && document.activeElement !== q){ ev.preventDefault(); q.focus(); }
-    if (ev.key === 'Escape' && document.activeElement === q){ q.value=''; prefixOnly=false; search(); }
+    if (ev.key === 'Escape' && document.activeElement === q){ q.value=''; prefixOnly=false; searchKeepingPosition(q); }
   });
 
   search();

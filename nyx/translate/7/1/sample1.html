@@ -83376,11 +83376,11 @@ zúzottkőburkolat	щебень; макадам</script>
   q.addEventListener('input', function(){
     prefixOnly = false;
     clearTimeout(debounce);
-    debounce = setTimeout(search, 110);
+    debounce = setTimeout(searchKeepingPosition, 110, q);
   });
-  function searchFromButton(button){
+  function searchKeepingPosition(control){
     clearTimeout(debounce);
-    var bar = button.closest('.searchbox');
+    var bar = control.closest('.searchbox');
     var target = window.scrollY;
     if (bar) {
       // Measure the unstuck bar so even a short result can keep it in place.
@@ -83400,7 +83400,7 @@ zúzottkőburkolat	щебень; макадам</script>
   clearBtn.addEventListener('click', function(){
     q.value = '';
     prefixOnly = false;
-    searchFromButton(this);
+    searchKeepingPosition(this);
     q.focus({preventScroll: true});
   });
   moreBtn.addEventListener('click', function(){
@@ -83432,7 +83432,7 @@ zúzottkőburkolat	щебень; макадам</script>
     document.getElementById('dirRu').setAttribute('aria-pressed', d === 'ru' ? 'true' : 'false');
     q.placeholder = d === 'hu' ? 'Írj be egy szót… pl. szeretet' : 'Напиши слово… напр. любовь';
     renderLetters();
-    searchFromButton(button);
+    searchKeepingPosition(button);
     q.focus({preventScroll: true});
   }
   document.getElementById('dirHu').addEventListener('click', function(){ setDir('hu', this); });
@@ -83442,7 +83442,7 @@ zúzottkőburkolat	щебень; макадам</script>
     var idx = Math.floor(Math.random() * HU.length);
     q.value = dir === 'hu' ? HU[idx] : RU[idx].split('; ')[0];
     prefixOnly = false;
-    searchFromButton(this);
+    searchKeepingPosition(this);
   });
 
   var nav = document.getElementById('letters');
@@ -83451,7 +83451,7 @@ zúzottkőburkolat	щебень; макадам</script>
     if (!b) return;
     q.value = b.dataset.letter;
     prefixOnly = true;
-    searchFromButton(b);
+    searchKeepingPosition(b);
   });
 
   results.addEventListener('click', function(ev){
@@ -83459,7 +83459,7 @@ zúzottkőburkolat	щебень; макадам</script>
     if (chip){
       q.value = chip.dataset.word;
       prefixOnly = false;
-      searchFromButton(chip);
+      searchKeepingPosition(chip);
       q.focus({preventScroll: true});
       return;
     }
@@ -83492,7 +83492,7 @@ zúzottkőburkolat	щебень; макадам</script>
 
   document.addEventListener('keydown', function(ev){
     if (ev.key === '/' && document.activeElement !== q){ ev.preventDefault(); q.focus(); }
-    if (ev.key === 'Escape' && document.activeElement === q){ q.value=''; prefixOnly=false; search(); }
+    if (ev.key === 'Escape' && document.activeElement === q){ q.value=''; prefixOnly=false; searchKeepingPosition(q); }
   });
 
   renderLetters();

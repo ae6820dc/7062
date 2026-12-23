@@ -70676,11 +70676,11 @@ zúzott seb	laceración
   q.addEventListener('input', function(){
     prefixOnly = false;
     clearTimeout(debounce);
-    debounce = setTimeout(search, 110);
+    debounce = setTimeout(searchKeepingPosition, 110, q);
   });
-  function searchFromButton(button){
+  function searchKeepingPosition(control){
     clearTimeout(debounce);
-    var bar = button.closest('.searchbox');
+    var bar = control.closest('.searchbox');
     var target = window.scrollY;
     if (bar) {
       // Measure the unstuck bar so even a short result can keep it in place.
@@ -70700,7 +70700,7 @@ zúzott seb	laceración
   clearBtn.addEventListener('click', function(){
     q.value = '';
     prefixOnly = false;
-    searchFromButton(this);
+    searchKeepingPosition(this);
     q.focus({preventScroll: true});
   });
   moreBtn.addEventListener('click', function(){
@@ -70732,7 +70732,7 @@ zúzott seb	laceración
     document.getElementById('dirEs').setAttribute('aria-pressed', d === 'es' ? 'true' : 'false');
     q.placeholder = d === 'hu' ? 'Írj be egy szót… pl. szeretet' : 'Escribe una palabra… p. ej. amor';
     renderLetters();
-    searchFromButton(button);
+    searchKeepingPosition(button);
     q.focus({preventScroll: true});
   }
   document.getElementById('dirHu').addEventListener('click', function(){ setDir('hu', this); });
@@ -70742,7 +70742,7 @@ zúzott seb	laceración
     var idx = Math.floor(Math.random() * HU.length);
     q.value = dir === 'hu' ? HU[idx] : stripArt(ES[idx].split('; ')[0]);
     prefixOnly = false;
-    searchFromButton(this);
+    searchKeepingPosition(this);
   });
 
   var nav = document.getElementById('letters');
@@ -70751,7 +70751,7 @@ zúzott seb	laceración
     if (!b) return;
     q.value = b.dataset.letter;
     prefixOnly = true;
-    searchFromButton(b);
+    searchKeepingPosition(b);
   });
 
   results.addEventListener('click', function(ev){
@@ -70759,7 +70759,7 @@ zúzott seb	laceración
     if (chip){
       q.value = chip.dataset.word;
       prefixOnly = false;
-      searchFromButton(chip);
+      searchKeepingPosition(chip);
       q.focus({preventScroll: true});
       return;
     }
@@ -70790,7 +70790,7 @@ zúzott seb	laceración
 
   document.addEventListener('keydown', function(ev){
     if (ev.key === '/' && document.activeElement !== q){ ev.preventDefault(); q.focus(); }
-    if (ev.key === 'Escape' && document.activeElement === q){ q.value=''; prefixOnly=false; search(); }
+    if (ev.key === 'Escape' && document.activeElement === q){ q.value=''; prefixOnly=false; searchKeepingPosition(q); }
   });
 
   renderLetters();
