@@ -157,6 +157,8 @@
     .random{padding:0 12px;font-size:14px}
     #q{font-size:19px;height:52px}
   }
+  /* Give immediate feedback even when the action removes its button. */
+  button:active{box-shadow:inset 0 0 0 3px currentColor}
 </style>
 </head>
 <body>
@@ -66847,6 +66849,27 @@ zúzott seb	la lacerazione</script>
     prefixOnly = true;
     searchKeepingPosition(b);
   });
+
+  // Capture before the dictionary updates or replaces the clicked control.
+  document.addEventListener('click', function(ev){
+    var button = ev.target.closest('button');
+    if (!button) return;
+    if (!button.animate) return;
+    var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var highlight = { backgroundColor: 'var(--ink)', color: 'var(--panel)' };
+    button.animate([highlight, highlight, {}], {
+      duration: 480, easing: reduced ? 'steps(1, end)' : 'ease-in'
+    });
+    var icon = button.querySelector('svg');
+    if (icon && !reduced) {
+      var pulses = button.classList.contains('speak') ? 2 : 1;
+      icon.animate([
+        { transform: 'scale(1)' },
+        { transform: 'scale(1.32)' },
+        { transform: 'scale(1)' }
+      ], { duration: 480 / pulses, iterations: pulses, easing: 'ease-in-out' });
+    }
+  }, true);
 
   results.addEventListener('click', function(ev){
     var chip = ev.target.closest('button[data-word]');
