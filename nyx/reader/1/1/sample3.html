@@ -280,7 +280,7 @@
     #page { box-shadow: none; margin: 0; max-width: none; }
   }
   #visualReader {
-    position: fixed; right: 12px; bottom: calc(72px + env(safe-area-inset-bottom));
+    position: fixed; right: max(16px, env(safe-area-inset-right, 0px), calc((100% - 780px) / 2 - 58px)); bottom: calc(72px + env(safe-area-inset-bottom));
     z-index: 35; width: 46px; height: 46px; border-radius: 50%; border: 0;
     background: var(--accent); color: var(--accent-ink); font-size: 21px;
     box-shadow: 0 2px 8px #0003; touch-action: manipulation;
