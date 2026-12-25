@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>Szótárak</title>
+<style>
+  :root{
+    --bg:#f4f6f3; --panel:#ffffff; --ink:#17211a; --muted:#5d6b60;
+    --green:#14663c; --red:#b5342a; --line:#dbe3dc;
+    --shadow:0 10px 30px rgba(20,60,35,.10);
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#101613; --panel:#1a211c; --ink:#eef3ee; --muted:#a7b5a9;
+      --green:#2e9e62; --red:#e07a6d; --line:#2c382f;
+      --shadow:0 10px 30px rgba(0,0,0,.35);
+    }
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:Georgia,'Times New Roman',serif;
+  }
+  .wrap{max-width:920px;margin:0 auto;padding:20px 16px 40px}
+  .hero{
+    background:var(--green); color:#fff; border-radius:20px;
+    padding:26px 24px 22px; box-shadow:var(--shadow);
+    position:relative; overflow:hidden;
+  }
+  @media (prefers-color-scheme: dark){ .hero{color:#eafff2} }
+  .hero::after{
+    content:"Aa"; position:absolute; right:6px; top:-38px;
+    font-size:170px; font-style:italic; opacity:.14;
+    pointer-events:none; line-height:1;
+  }
+  .flag{display:flex;width:54px;height:15px;border-radius:3px;overflow:hidden;margin-bottom:14px;position:relative;z-index:1}
+  .flag span{flex:1}
+  .flag span:nth-child(1){background:#c33}
+  .flag span:nth-child(2){background:#fff}
+  .flag span:nth-child(3){background:#2e7d4f}
+  .hero h1{margin:0 0 6px;font-size:clamp(30px,6vw,46px);letter-spacing:-.5px;position:relative;z-index:1}
+  .hero p{margin:0;font-size:16px;position:relative;z-index:1}
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin-top:18px}
+  a.card{
+    display:flex;align-items:center;gap:14px;
+    background:var(--panel);border:1px solid var(--line);
+    border-radius:16px;padding:18px;text-decoration:none;color:var(--ink);
+    box-shadow:var(--shadow);transition:transform .15s ease,border-color .15s ease;
+  }
+  a.card:hover,a.card:focus-visible{transform:translateY(-2px);border-color:var(--green);outline:none}
+  .num{
+    flex:0 0 auto;width:42px;height:42px;border-radius:12px;
+    background:var(--green);color:#fff;
+    display:flex;align-items:center;justify-content:center;
+    font-family:system-ui,-apple-system,sans-serif;font-weight:700;font-size:18px;
+  }
+  .card h2{margin:0 0 3px;font-size:21px;line-height:1.2}
+  .card p{margin:0;color:var(--muted);font-size:14px;font-family:system-ui,-apple-system,sans-serif}
+  .go{margin-left:auto;color:var(--green);font-size:20px;font-weight:700}
+  footer{margin-top:22px;color:var(--muted);font-size:14px;text-align:center}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <section class="hero">
+    <div class="flag" aria-hidden="true"><span></span><span></span><span></span></div>
+    <h1>Szótárak</h1>
+    <p>10 nyelv · 789&nbsp;594 címszó</p>
+  </section>
+
+  <section class="cards">
+    <a class="card" data-n="2" href="../../2/1/sample1.html">
+      <span class="num">2</span>
+      <span><h2>Magyar–angol</h2><p>English · 139&nbsp;986 címszó</p></span>
+      <span class="go">→</span>
+    </a>
+    <a class="card" data-n="3" href="../../3/1/sample1.html">
+      <span class="num">3</span>
+      <span><h2>Magyar–német</h2><p>Deutsch · 94&nbsp;892 címszó</p></span>
+      <span class="go">→</span>
+    </a>
+    <a class="card" data-n="4" href="../../4/1/sample1.html">
+      <span class="num">4</span>
+      <span><h2>Magyar–francia</h2><p>Français · 81&nbsp;062 címszó</p></span>
+      <span class="go">→</span>
+    </a>
+    <a class="card" data-n="5" href="../../5/1/sample1.html">
+      <span class="num">5</span>
+      <span><h2>Magyar–spanyol</h2><p>Español · 70&nbsp;311 címszó</p></span>
+      <span class="go">→</span>
+    </a>
+    <a class="card" data-n="6" href="../../6/1/sample1.html">
+      <span class="num">6</span>
+      <span><h2>Magyar–olasz</h2><p>Italiano · 66&nbsp;417 címszó</p></span>
+      <span class="go">→</span>
+    </a>
+    <a class="card" data-n="7" href="../../7/1/sample1.html">
+      <span class="num">7</span>
+      <span><h2>Magyar–orosz</h2><p>Русский · 82&nbsp;992 címszó</p></span>
+      <span class="go">→</span>
+    </a>
+    <a class="card" data-n="8" href="../../8/1/sample1.html">
+      <span class="num">8</span>
+      <span><h2>Magyar–japán</h2><p>日本語 · 78&nbsp;729 címszó</p></span>
+      <span class="go">→</span>
+    </a>
+    <a class="card" data-n="9" href="../../9/1/sample1.html">
+      <span class="num">9</span>
+      <span><h2>Magyar–latin</h2><p>Latina · 60&nbsp;606 címszó</p></span>
+      <span class="go">→</span>
+    </a>
+    <a class="card" data-n="10" href="../../10/1/sample1.html">
+      <span class="num">10</span>
+      <span><h2>Magyar–arab</h2><p>العربية · 55&nbsp;316 címszó</p></span>
+      <span class="go">→</span>
+    </a>
+    <a class="card" data-n="11" href="../../11/1/sample1.html">
+      <span class="num">11</span>
+      <span><h2>Magyar–kínai</h2><p>中文 · 59&nbsp;283 címszó</p></span>
+      <span class="go">→</span>
+    </a>
+  </section>
+
+  <footer>Program ID : 6ecb2f6328d9a13d</footer>
+</main>
+<script>
+  // Opened from disk (not yet uploaded), point the cards at the live copies.
+  if (location.protocol === "file:") {
+    var base = "https://ae6820dc.github.io/7062/nyx/translate/";
+    document.querySelectorAll("a.card").forEach(function (a) {
+      a.href = base + a.dataset.n + "/1/sample1.html";
+    });
+  }
+</script>
+</body>
+</html>
