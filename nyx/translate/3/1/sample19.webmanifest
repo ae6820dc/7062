@@ -1,6 +1,10 @@
 {
-  "name": "Magyar–német szótár",
+  "name": "Magyar–német szótár · 19. minta",
+  "short_name": "Német 19",
+  "lang": "hu",
+  "id": "/7062/nyx/translate/3/1/sample19.html",
   "start_url": "./sample19.html",
+  "scope": "./sample19.html",
   "display": "standalone",
   "icons": [
     {

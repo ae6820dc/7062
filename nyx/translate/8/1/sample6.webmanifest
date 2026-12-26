@@ -1,6 +1,10 @@
 {
-  "name": "Magyar–japán szótár",
+  "name": "Magyar–japán szótár · 6. minta",
+  "short_name": "Japán 6",
+  "lang": "hu",
+  "id": "/7062/nyx/translate/8/1/sample6.html",
   "start_url": "./sample6.html",
+  "scope": "./sample6.html",
   "display": "standalone",
   "icons": [
     {

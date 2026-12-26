@@ -1,6 +1,10 @@
 {
   "name": "Magyar–német szótár",
+  "short_name": "Német szótár",
+  "lang": "hu",
+  "id": "/7062/nyx/translate/3/1/hu-ger.html",
   "start_url": "./hu-ger.html",
+  "scope": "./hu-ger.html",
   "display": "standalone",
   "icons": [
     {

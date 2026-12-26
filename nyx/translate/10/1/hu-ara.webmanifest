@@ -1,6 +1,10 @@
 {
   "name": "Magyar–arab szótár",
+  "short_name": "Arab szótár",
+  "lang": "hu",
+  "id": "/7062/nyx/translate/10/1/hu-ara.html",
   "start_url": "./hu-ara.html",
+  "scope": "./hu-ara.html",
   "display": "standalone",
   "icons": [
     {

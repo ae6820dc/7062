@@ -1,6 +1,10 @@
 {
   "name": "Magyar–kínai szótár",
+  "short_name": "Kínai szótár",
+  "lang": "hu",
+  "id": "/7062/nyx/translate/11/1/hu-ch.html",
   "start_url": "./hu-ch.html",
+  "scope": "./hu-ch.html",
   "display": "standalone",
   "icons": [
     {

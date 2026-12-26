@@ -1,6 +1,10 @@
 {
-  "name": "Magyar–spanyol szótár",
+  "name": "Magyar–spanyol szótár · 21. minta",
+  "short_name": "Spanyol 21",
+  "lang": "hu",
+  "id": "/7062/nyx/translate/5/1/sample21.html",
   "start_url": "./sample21.html",
+  "scope": "./sample21.html",
   "display": "standalone",
   "icons": [
     {

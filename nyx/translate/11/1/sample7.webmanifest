@@ -1,6 +1,10 @@
 {
-  "name": "Magyar–kínai szótár",
+  "name": "Magyar–kínai szótár · 7. minta",
+  "short_name": "Kínai 7",
+  "lang": "hu",
+  "id": "/7062/nyx/translate/11/1/sample7.html",
   "start_url": "./sample7.html",
+  "scope": "./sample7.html",
   "display": "standalone",
   "icons": [
     {

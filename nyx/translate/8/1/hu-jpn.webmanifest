@@ -1,6 +1,10 @@
 {
   "name": "Magyar–japán szótár",
+  "short_name": "Japán szótár",
+  "lang": "hu",
+  "id": "/7062/nyx/translate/8/1/hu-jpn.html",
   "start_url": "./hu-jpn.html",
+  "scope": "./hu-jpn.html",
   "display": "standalone",
   "icons": [
     {

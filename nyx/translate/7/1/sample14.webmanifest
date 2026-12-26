@@ -1,6 +1,10 @@
 {
-  "name": "Magyar–orosz szótár",
+  "name": "Magyar–orosz szótár · 14. minta",
+  "short_name": "Orosz 14",
+  "lang": "hu",
+  "id": "/7062/nyx/translate/7/1/sample14.html",
   "start_url": "./sample14.html",
+  "scope": "./sample14.html",
   "display": "standalone",
   "icons": [
     {

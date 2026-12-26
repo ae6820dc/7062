@@ -1,6 +1,10 @@
 {
-  "name": "Magyar–latin szótár",
+  "name": "Magyar–latin szótár · 7. minta",
+  "short_name": "Latin 7",
+  "lang": "hu",
+  "id": "/7062/nyx/translate/9/1/sample7.html",
   "start_url": "./sample7.html",
+  "scope": "./sample7.html",
   "display": "standalone",
   "icons": [
     {

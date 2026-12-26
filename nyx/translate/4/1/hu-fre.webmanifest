@@ -1,6 +1,10 @@
 {
   "name": "Magyar–francia szótár",
+  "short_name": "Francia szótár",
+  "lang": "hu",
+  "id": "/7062/nyx/translate/4/1/hu-fre.html",
   "start_url": "./hu-fre.html",
+  "scope": "./hu-fre.html",
   "display": "standalone",
   "icons": [
     {

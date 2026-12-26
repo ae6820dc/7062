@@ -1,6 +1,10 @@
 {
   "name": "Magyar–orosz szótár",
+  "short_name": "Orosz szótár",
+  "lang": "hu",
+  "id": "/7062/nyx/translate/7/1/hu-rus.html",
   "start_url": "./hu-rus.html",
+  "scope": "./hu-rus.html",
   "display": "standalone",
   "icons": [
     {

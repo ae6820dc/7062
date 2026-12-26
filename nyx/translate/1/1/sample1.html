@@ -5,6 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="color-scheme" content="light dark" />
 <link rel="icon" href="data:," />
+<link rel="manifest" href="./sample1.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="../../icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Szótárak 1">
+<script>
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("../../sw.js", { scope: "./sample1.html" })
+    .catch(error => console.warn("Offline mód nem elérhető", error));
+}
+</script>
 <title>Szótárak</title>
 <style>
   :root{

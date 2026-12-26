@@ -1,6 +1,10 @@
 {
   "name": "Magyar–spanyol szótár",
+  "short_name": "Spanyol szótár",
+  "lang": "hu",
+  "id": "/7062/nyx/translate/5/1/hu-spa.html",
   "start_url": "./hu-spa.html",
+  "scope": "./hu-spa.html",
   "display": "standalone",
   "icons": [
     {

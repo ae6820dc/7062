@@ -1,6 +1,10 @@
 {
-  "name": "Magyar–arab szótár",
+  "name": "Magyar–arab szótár · 10. minta",
+  "short_name": "Arab 10",
+  "lang": "hu",
+  "id": "/7062/nyx/translate/10/1/sample10.html",
   "start_url": "./sample10.html",
+  "scope": "./sample10.html",
   "display": "standalone",
   "icons": [
     {

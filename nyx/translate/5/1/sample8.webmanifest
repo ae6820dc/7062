@@ -1,6 +1,10 @@
 {
-  "name": "Magyar–spanyol szótár",
+  "name": "Magyar–spanyol szótár · 8. minta",
+  "short_name": "Spanyol 8",
+  "lang": "hu",
+  "id": "/7062/nyx/translate/5/1/sample8.html",
   "start_url": "./sample8.html",
+  "scope": "./sample8.html",
   "display": "standalone",
   "icons": [
     {

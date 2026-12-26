@@ -1,6 +1,10 @@
 {
-  "name": "Magyar–olasz szótár",
+  "name": "Magyar–olasz szótár · 14. minta",
+  "short_name": "Olasz 14",
+  "lang": "hu",
+  "id": "/7062/nyx/translate/6/1/sample14.html",
   "start_url": "./sample14.html",
+  "scope": "./sample14.html",
   "display": "standalone",
   "icons": [
     {

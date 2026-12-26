@@ -7,6 +7,15 @@
 <link rel="icon" type="image/png" sizes="32x32" href="../../icons/favicon.png">
 <link rel="apple-touch-icon" sizes="180x180" href="../../icons/apple-touch-icon.png">
 <link rel="manifest" href="./sample11.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Latin 11">
+<script>
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("../../sw.js", { scope: "./sample11.html" })
+    .catch(error => console.warn("Offline mód nem elérhető", error));
+}
+</script>
 <title>Magyar–latin szótár</title>
 <style>
   :root{

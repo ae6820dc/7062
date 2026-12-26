@@ -1,6 +1,10 @@
 {
-  "name": "Magyar–spanyol szótár",
+  "name": "Magyar–spanyol szótár · 20. minta",
+  "short_name": "Spanyol 20",
+  "lang": "hu",
+  "id": "/7062/nyx/translate/5/1/sample20.html",
   "start_url": "./sample20.html",
+  "scope": "./sample20.html",
   "display": "standalone",
   "icons": [
     {

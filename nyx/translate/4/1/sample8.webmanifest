@@ -1,6 +1,10 @@
 {
-  "name": "Magyar–francia szótár",
+  "name": "Magyar–francia szótár · 8. minta",
+  "short_name": "Francia 8",
+  "lang": "hu",
+  "id": "/7062/nyx/translate/4/1/sample8.html",
   "start_url": "./sample8.html",
+  "scope": "./sample8.html",
   "display": "standalone",
   "icons": [
     {

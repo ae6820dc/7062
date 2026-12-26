@@ -1,6 +1,10 @@
 {
-  "name": "Magyar–spanyol szótár",
+  "name": "Magyar–spanyol szótár · 6. minta",
+  "short_name": "Spanyol 6",
+  "lang": "hu",
+  "id": "/7062/nyx/translate/5/1/sample6.html",
   "start_url": "./sample6.html",
+  "scope": "./sample6.html",
   "display": "standalone",
   "icons": [
     {

@@ -1,6 +1,10 @@
 {
   "name": "Magyar–latin szótár",
+  "short_name": "Latin szótár",
+  "lang": "hu",
+  "id": "/7062/nyx/translate/9/1/hu-lat.html",
   "start_url": "./hu-lat.html",
+  "scope": "./hu-lat.html",
   "display": "standalone",
   "icons": [
     {

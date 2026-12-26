@@ -1,6 +1,10 @@
 {
-  "name": "Magyar–angol szótár",
+  "name": "Magyar–angol szótár · 10. minta",
+  "short_name": "Angol 10",
+  "lang": "hu",
+  "id": "/7062/nyx/translate/2/1/sample10.html",
   "start_url": "./sample10.html",
+  "scope": "./sample10.html",
   "display": "standalone",
   "icons": [
     {

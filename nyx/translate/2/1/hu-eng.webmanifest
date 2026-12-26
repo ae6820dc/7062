@@ -1,6 +1,10 @@
 {
   "name": "Magyar–angol szótár",
+  "short_name": "Angol szótár",
+  "lang": "hu",
+  "id": "/7062/nyx/translate/2/1/hu-eng.html",
   "start_url": "./hu-eng.html",
+  "scope": "./hu-eng.html",
   "display": "standalone",
   "icons": [
     {

@@ -1,6 +1,10 @@
 {
   "name": "Magyar–olasz szótár",
+  "short_name": "Olasz szótár",
+  "lang": "hu",
+  "id": "/7062/nyx/translate/6/1/hu-ita.html",
   "start_url": "./hu-ita.html",
+  "scope": "./hu-ita.html",
   "display": "standalone",
   "icons": [
     {
