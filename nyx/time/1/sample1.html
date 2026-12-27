@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="hu">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <link rel="icon" href="data:," />
+    <title>Perfect időszámítás óra</title>
+    <style>
+      * { box-sizing: border-box; }
+      :root {
+        --bg: #04070d;
+        --panel: #0a1220;
+        --panel-2: #0e1930;
+        --line: #1c2c47;
+        --text: #eef4ff;
+        --muted: #8fa3c0;
+        --turq: #19e3c2;
+        --orange: #ff8a2a;
+      }
+      html, body { margin: 0; padding: 0; }
+      body {
+        min-height: 100dvh;
+        background:
+          radial-gradient(720px 460px at 85% -10%, rgba(25, 227, 194, 0.13), transparent 62%),
+          radial-gradient(640px 460px at -10% 105%, rgba(255, 138, 42, 0.10), transparent 62%),
+          var(--bg);
+        color: var(--text);
+        font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        padding: 18px 14px calc(18px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .wrap { width: 100%; max-width: 880px; }
+      .card {
+        background: linear-gradient(165deg, var(--panel-2), var(--panel) 58%);
+        border: 1px solid var(--line);
+        border-radius: 26px;
+        padding: clamp(18px, 4vw, 34px);
+        box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+      }
+      .toprow {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 8px;
+        font-size: 13px;
+        color: var(--muted);
+      }
+      .live { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; letter-spacing: 0.14em; color: var(--turq); }
+      .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--turq); box-shadow: 0 0 12px var(--turq); animation: pulse 1.0623s ease-in-out infinite; }
+      @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+      @media (prefers-reduced-motion: reduce) { .dot { animation: none; } }
+
+      .layout { display: grid; grid-template-columns: 1fr; gap: 10px; align-items: center; }
+      @media (min-width: 760px) {
+        .layout { grid-template-columns: minmax(300px, 380px) 1fr; gap: 34px; }
+      }
+      .dialwrap { display: flex; justify-content: center; }
+      svg.dial { width: min(78vw, 360px); height: auto; display: block; }
+      @media (min-width: 760px) { svg.dial { width: 100%; max-width: 380px; } }
+      .tick-num { fill: var(--muted); font-size: 15px; font-weight: 700; text-anchor: middle; dominant-baseline: central; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+
+      .label { font-size: 13px; font-weight: 700; letter-spacing: 0.22em; color: var(--muted); }
+      .time {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-variant-numeric: tabular-nums;
+        font-size: clamp(52px, 15vw, 92px);
+        font-weight: 800;
+        line-height: 1.04;
+        letter-spacing: 0.01em;
+        white-space: nowrap;
+      }
+      @media (min-width: 760px) { .time { font-size: clamp(58px, 8.4vw, 86px); } }
+      .time .frac { font-size: 0.38em; color: var(--orange); font-weight: 700; }
+      .bar { height: 8px; border-radius: 99px; background: #16233c; overflow: hidden; margin: 10px 0 14px; }
+      .bar i { display: block; height: 100%; width: 0%; border-radius: 99px; background: linear-gradient(90deg, var(--turq), var(--orange)); }
+      .dayline { font-size: 17px; color: var(--muted); margin-bottom: 18px; }
+      .dayline strong { color: var(--text); font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 21px; }
+      .dayline .pct { color: var(--turq); font-weight: 700; }
+
+      .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+      @media (max-width: 430px) { .grid { grid-template-columns: 1fr; } }
+      .box { background: rgba(4, 10, 20, 0.55); border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; min-width: 0; }
+      .box .k { font-size: 12px; font-weight: 700; letter-spacing: 0.08em; color: var(--muted); text-transform: uppercase; margin-bottom: 5px; }
+      .box .v { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-variant-numeric: tabular-nums; font-size: 21px; font-weight: 800; white-space: nowrap; }
+      .box .v.orange { color: var(--orange); }
+      .box .v.turq { color: var(--turq); }
+      .box .s { font-size: 13px; color: var(--muted); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+      .rules {
+        margin-top: 20px;
+        padding-top: 16px;
+        border-top: 1px solid var(--line);
+        text-align: center;
+        color: var(--muted);
+        font-size: 14.5px;
+        line-height: 1.75;
+      }
+      .rules b { color: var(--text); font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-weight: 700; }
+      footer {
+        text-align: center;
+        color: #5d718f;
+        font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+        font-size: 12.5px;
+        margin-top: 14px;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="wrap">
+      <section class="card">
+        <div class="toprow">
+          <span class="live"><span class="dot" aria-hidden="true"></span>ÉLŐ</span>
+          <span>igazítás nélkül</span>
+        </div>
+
+        <div class="layout">
+          <div class="dialwrap" aria-hidden="true">
+            <svg class="dial" viewBox="0 0 320 320" role="img">
+              <circle cx="160" cy="160" r="150" fill="rgba(4,10,20,.55)" stroke="#1c2c47" stroke-width="1" />
+              <circle cx="160" cy="160" r="141" fill="none" stroke="#16233c" stroke-width="7" />
+              <circle id="dayArc" cx="160" cy="160" r="141" fill="none" stroke="#19e3c2" stroke-width="7"
+                      stroke-linecap="round" transform="rotate(-90 160 160)" />
+              <g id="ticks"></g>
+              <g id="nums"></g>
+              <g id="hourHand"><line x1="160" y1="172" x2="160" y2="88" stroke="#eef4ff" stroke-width="9" stroke-linecap="round" /></g>
+              <g id="minHand"><line x1="160" y1="176" x2="160" y2="56" stroke="#19e3c2" stroke-width="6" stroke-linecap="round" /></g>
+              <g id="secHand">
+                <line x1="160" y1="188" x2="160" y2="44" stroke="#ff8a2a" stroke-width="3" stroke-linecap="round" />
+                <circle cx="160" cy="52" r="5" fill="#ff8a2a" />
+              </g>
+              <circle cx="160" cy="160" r="9" fill="#0a1220" stroke="#ff8a2a" stroke-width="3" />
+            </svg>
+          </div>
+
+          <div>
+            <div class="label">ÚJ IDŐ</div>
+            <div class="time" id="newTime" role="timer">--:--:--<span class="frac">.---</span></div>
+            <div class="bar" aria-hidden="true"><i id="secBar"></i></div>
+            <div class="dayline">
+              Nap <strong id="dayNum">–</strong> · epoch óta · <span class="pct" id="dayPct">–</span>
+            </div>
+
+            <div class="grid">
+              <div class="box">
+                <div class="k">Régi idő · helyi</div>
+                <div class="v" id="oldTime">--:--:--</div>
+                <div class="s" id="oldDate">–</div>
+              </div>
+              <div class="box">
+                <div class="k">Következő napkezdet</div>
+                <div class="v orange" id="nextTime">--:--:--</div>
+                <div class="s" id="nextDate">–</div>
+              </div>
+              <div class="box">
+                <div class="k">Napkezdet-csúszás</div>
+                <div class="v turq">+10 p 26,2 mp</div>
+                <div class="s">naponta, a 24 órához képest</div>
+              </div>
+              <div class="box">
+                <div class="k">Új nap · régi időben</div>
+                <div class="v">24 ó 10 p 26,2 mp</div>
+                <div class="s">81 920 új másodperc</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="rules">
+          <div><b>1 mp</b> = <b>9 765 625 000</b> céziumrezgés</div>
+          <div><b>64 mp</b> = 1 perc · <b>64 perc</b> = 1 óra · <b>20 óra</b> = 1 nap</div>
+          <div>Epoch: 1970-01-01 00:00 UTC</div>
+        </div>
+      </section>
+      <footer>Program ID : 939b16a4fcb85760</footer>
+    </main>
+
+    <script>
+      "use strict";
+      // Perfect rendszer — pontos, racionális számolás BigInt-tel, lebegőpontos csúszás nélkül.
+      // 1 új mp = 9765625000/9192631770 régi (SI) mp
+      // új mp az epoch óta = eltelt régi ms * 9192631770 / 9765625000000
+      var NUM = 9192631770n;
+      var DEN = 9765625000000n; // 1000 * 9765625000
+      var DAY_SEC = 81920n;     // 20 * 64 * 64
+
+      var el = {};
+      ["newTime", "secBar", "dayNum", "dayPct", "oldTime", "oldDate",
+       "nextTime", "nextDate", "dayArc", "hourHand", "minHand", "secHand",
+       "ticks", "nums"].forEach(function (id) { el[id] = document.getElementById(id); });
+
+      // Számlap: 64 osztás (perc/mp), minden 20. óra jelölve számmal.
+      (function buildDial() {
+        var NS = "http://www.w3.org/2000/svg";
+        for (var i = 0; i < 64; i++) {
+          var a = (i / 64) * Math.PI * 2;
+          var major = i % 16 === 0; // 0, 16, 32, 48 -> 0, 5, 10, 15 óra
+          var r1 = major ? 116 : 124, r2 = 132;
+          var line = document.createElementNS(NS, "line");
+          line.setAttribute("x1", 160 + Math.sin(a) * r1);
+          line.setAttribute("y1", 160 - Math.cos(a) * r1);
+          line.setAttribute("x2", 160 + Math.sin(a) * r2);
+          line.setAttribute("y2", 160 - Math.cos(a) * r2);
+          line.setAttribute("stroke", major ? "#8fa3c0" : "#2a3d5e");
+          line.setAttribute("stroke-width", major ? 3 : 1.5);
+          line.setAttribute("stroke-linecap", "round");
+          el.ticks.appendChild(line);
+        }
+        [0, 5, 10, 15].forEach(function (h) {
+          var a = (h / 20) * Math.PI * 2;
+          var t = document.createElementNS(NS, "text");
+          t.setAttribute("x", 160 + Math.sin(a) * 100);
+          t.setAttribute("y", 160 - Math.cos(a) * 100);
+          t.setAttribute("class", "tick-num");
+          t.textContent = String(h);
+          el.nums.appendChild(t);
+        });
+      })();
+
+      var ARC_C = 2 * Math.PI * 141;
+      el.dayArc.setAttribute("stroke-dasharray", ARC_C.toFixed(2));
+      el.dayArc.setAttribute("stroke-dashoffset", ARC_C.toFixed(2));
+
+      function pad(n) { return String(n).padStart(2, "0"); }
+      function group(s) { return s.replace(/\B(?=(\d{3})+(?!\d))/g, " "); }
+      function fmtDate(d) {
+        return d.getFullYear() + ". " + pad(d.getMonth() + 1) + ". " + pad(d.getDate()) + ".";
+      }
+      function fmtClock(d) {
+        return pad(d.getHours()) + ":" + pad(d.getMinutes()) + ":" + pad(d.getSeconds());
+      }
+
+      var lastSecondKey = "";
+      var lastOldSecond = -1;
+
+      function frame() {
+        var nowMs = Date.now();
+        var ms = BigInt(nowMs);
+        var num = ms * NUM;
+        var totalSec = num / DEN;            // egész új másodpercek az epoch óta
+        var fracNum = num % DEN;             // törtrész számlálója
+        var frac = Number(fracNum) / Number(DEN); // csak kijelzéshez / mozgáshoz
+
+        var day = totalSec / DAY_SEC;
+        var daySec = totalSec % DAY_SEC;
+        var hour = Number(daySec / 4096n);              // 0–19
+        var minute = Number((daySec % 4096n) / 64n);    // 0–63
+        var second = Number(daySec % 64n);              // 0–63
+        var secFloat = second + frac;
+        var dayFloat = Number(daySec) + frac;
+
+        // Mutatók + napív (sima mozgás minden képkockán)
+        el.secHand.setAttribute("transform", "rotate(" + (secFloat / 64 * 360) + " 160 160)");
+        el.minHand.setAttribute("transform", "rotate(" + ((minute + secFloat / 64) / 64 * 360) + " 160 160)");
+        el.hourHand.setAttribute("transform", "rotate(" + ((hour + minute / 64 + secFloat / 4096) / 20 * 360) + " 160 160)");
+        el.dayArc.setAttribute("stroke-dashoffset", (ARC_C * (1 - dayFloat / 81920)).toFixed(2));
+        el.secBar.style.width = (frac * 100).toFixed(2) + "%";
+
+        // Nagy kijelző — ezredrész pontosan a racionális törtrészből
+        var milli = Number((fracNum * 1000n) / DEN);
+        var key = totalSec.toString() + "." + milli;
+        if (key !== lastSecondKey) {
+          lastSecondKey = key;
+          el.newTime.innerHTML =
+            pad(hour) + ":" + pad(minute) + ":" + pad(second) +
+            '<span class="frac">.' + String(milli).padStart(3, "0") + "</span>";
+          el.dayNum.textContent = group(day.toString());
+          el.dayPct.textContent = (dayFloat / 81920 * 100).toFixed(1).replace(".", ",") + "%";
+        }
+
+        // Régi idő + következő napkezdet: másodpercenként elég frissíteni
+        var oldSec = Math.floor(nowMs / 1000);
+        if (oldSec !== lastOldSecond) {
+          lastOldSecond = oldSec;
+          var now = new Date(nowMs);
+          el.oldTime.textContent = fmtClock(now);
+          el.oldDate.textContent = fmtDate(now);
+
+          // Következő új napkezdet régi időben (BigInt osztás, egész ms)
+          var nextMs = Number(((day + 1n) * DAY_SEC * DEN) / NUM);
+          var next = new Date(nextMs);
+          el.nextTime.textContent = fmtClock(next);
+          var remain = Math.max(0, Math.floor((nextMs - nowMs) / 1000));
+          var rh = Math.floor(remain / 3600);
+          var rm = Math.floor((remain % 3600) / 60);
+          var rs = remain % 60;
+          el.nextDate.textContent =
+            fmtDate(next) + " · még " + rh + " ó " + pad(rm) + " p " + pad(rs) + " mp";
+        }
+
+        requestAnimationFrame(frame);
+      }
+      requestAnimationFrame(frame);
+    </script>
+  </body>
+</html>
