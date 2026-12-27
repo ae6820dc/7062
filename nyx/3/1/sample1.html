@@ -241,6 +241,15 @@
   #emailInput.invalid { border-color: var(--error-border); }
   .email-note { font-size: 13px; color: var(--muted); margin: 6px 2px 0; min-height: 16px; }
   .email-note.invalid { color: var(--error-ink); }
+  .panel-btn {
+    width: 100%; min-height: 44px; padding: 10px 14px; margin-bottom: 10px;
+    border-radius: 11px; border: 1px solid var(--border); background: transparent;
+    color: var(--accent); font-size: 15px; font-weight: 700;
+  }
+  .panel-btn:hover { background: var(--hover); }
+  #deleteBookBtn { color: var(--error-ink); }
+  #storageStatus { font-size: 12.5px; color: var(--muted); margin: 0 0 12px; min-height: 16px; }
+  #startSettingsBtn { margin: 16px 0 0; }
   #searchMeta { font-size: 13px; color: var(--muted); margin: 10px 2px 4px; min-height: 16px; }
   #searchResults { max-height: 52dvh; overflow-y: auto; margin: 4px -6px -6px; padding: 0 6px 6px; }
   .search-result {
@@ -361,6 +370,7 @@
         </button>
         <button class="btn-secondary" id="demoBtn">Mintakönyv</button>
         <div class="drop-hint">vagy húzd ide a fájlt</div>
+        <div><button class="btn-secondary" id="startSettingsBtn">Beállítások</button></div>
         <div class="dict-count">Szótár: 139 986 címszó</div>
         <div class="install-row" hidden><button type="button" class="install-btn">Telepítés</button><span class="hint"></span></div>
         <div class="program-id">Program ID : 3d0f160efc1b3421</div>
@@ -459,6 +469,9 @@
     <input type="email" id="emailInput" placeholder="nev@pelda.hu" autocomplete="email" inputmode="email" spellcheck="false">
     <div class="email-note" id="emailNote" aria-live="polite"></div>
   </div>
+  <button type="button" class="panel-btn" id="bookSwitchBtn" hidden>Mintakönyv megnyitása</button>
+  <button type="button" class="panel-btn" id="deleteBookBtn" hidden>Mentett könyv törlése</button>
+  <p id="storageStatus" role="status"></p>
   <div class="install-row" hidden style="justify-content:flex-start;margin:0 0 14px"><button type="button" class="install-btn">Telepítés</button><span class="hint"></span></div>
   <div class="program-id">Program ID : 3d0f160efc1b3421</div>
 </section>
@@ -747,7 +760,7 @@ async function decompressEntry(entry) {
 
 /* ================= EPUB parser ================= */
 async function parseEpub(file) {
-  var buffer = await file.arrayBuffer();
+  var buffer = file.buffer || await file.arrayBuffer();
   var entries = parseZip(buffer);
   var lowerMap = new Map();
   entries.forEach(function (v, k) { lowerMap.set(k.toLowerCase(), k); });
@@ -28329,6 +28342,571 @@ var settings = {
 };
 var readerEl = $('reader'), contentEl = $('content');
 
+/* ================= mentés (az előző olvasó mintájára) =================
+   A teljes EPUB IndexedDB-be és Cache Storage-ba kerül, kis könyv
+   localStorage-ba is; az olvasási hely azonnal tükröződik a kisebb,
+   szinkron tárolókba. A mintakönyv külön helyet kap, így nem írja
+   felül a saját könyvet. Frissítés/újranyitás után a könyv ugyanott
+   folytatódik, a beállítások és az email is megmaradnak. */
+var DB_NAME = 'konyvolvaso-szotarral', DB_STORE = 'mentes';
+var ARCHIVE_KEY = 'konyv', STATE_KEY = 'hely';
+var DEMO_ARCHIVE_KEY = 'minta-konyv', DEMO_STATE_KEY = 'minta-hely';
+var EMAIL_IDB_KEY = 'email';
+var READER_CACHE = 'konyvolvaso-szotarral-3d0f160efc1b3421-v1';
+var SETTINGS_KEY = 'konyvolvaso-szotarral-beallitasok-v1';
+var STATE_MIRROR = 'konyvolvaso-szotarral-hely-v1';
+var DEMO_MIRROR = 'konyvolvaso-szotarral-minta-hely-v1';
+var SMALL_ARCHIVE = 'konyvolvaso-szotarral-konyv-v1';
+var DEMO_SMALL_ARCHIVE = 'konyvolvaso-szotarral-minta-konyv-v1';
+var activeDemo = false, hasRealBook = false, opening = false;
+var db = null, dbOpening = null, edition = null, rendering = false;
+var stateClock = 0, lastScrollSave = 0, saveRevision = 0, scrollTimer = null;
+var savedBackends = { idb: false, cache: false, local: false };
+var cacheQueue = Promise.resolve(), pendingCacheState = null, cacheWriting = false;
+
+function sanitizeSettings(obj) {
+  if (!obj || typeof obj !== 'object') return false;
+  var changed = false;
+  if (isFinite(obj.fontSize)) { settings.fontSize = Math.min(30, Math.max(15, Math.round(obj.fontSize))); changed = true; }
+  if (isFinite(obj.leading)) { settings.leading = Math.min(2.1, Math.max(1.3, Number(obj.leading))); changed = true; }
+  if (['light', 'sepia', 'dark'].indexOf(obj.theme) >= 0) { settings.theme = obj.theme; changed = true; }
+  if (obj.font === 'serif' || obj.font === 'sans') { settings.font = obj.font; changed = true; }
+  ['justify', 'dict', 'online'].forEach(function (k) {
+    if (typeof obj[k] === 'boolean') { settings[k] = obj[k]; changed = true; }
+  });
+  return changed;
+}
+var settingsFromLocal = false;
+try {
+  var rawSettings = window.localStorage.getItem(SETTINGS_KEY);
+  if (rawSettings) settingsFromLocal = sanitizeSettings(JSON.parse(rawSettings));
+} catch (e) { /* tároló nem érhető el: alapbeállítások */ }
+function saveSettings() {
+  try {
+    window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+    settingsFromLocal = true;
+  } catch (e) { /* tároló nem érhető el */ }
+}
+
+function connect() {
+  if (db) return Promise.resolve(db);
+  if (dbOpening) return dbOpening;
+  dbOpening = new Promise(function (resolve, reject) {
+    var settled = false;
+    function finish(error, value) {
+      if (settled) { if (value) value.close(); return; }
+      settled = true;
+      clearTimeout(timer);
+      if (error) reject(error); else resolve(value);
+    }
+    var timer = setTimeout(function () { finish(new Error('IndexedDB nem érhető el')); }, 3500);
+    try {
+      var req = window.indexedDB.open(DB_NAME, 1);
+      req.onupgradeneeded = function () {
+        if (!req.result.objectStoreNames.contains(DB_STORE)) req.result.createObjectStore(DB_STORE);
+      };
+      req.onerror = function () { finish(req.error || new Error('IndexedDB megnyitása sikertelen')); };
+      req.onblocked = function () { finish(new Error('IndexedDB blokkolva')); };
+      req.onsuccess = function () {
+        if (settled) { req.result.close(); return; }
+        var connection = req.result;
+        db = connection;
+        connection.onversionchange = function () { connection.close(); if (db === connection) db = null; };
+        connection.onclose = function () { if (db === connection) db = null; };
+        finish(null, connection);
+      };
+    } catch (error) { finish(error); }
+  }).then(function (value) { dbOpening = null; return value; },
+          function (error) { dbOpening = null; throw error; });
+  return dbOpening;
+}
+function transaction(mode, action) {
+  return new Promise(function (resolve, reject) {
+    var tx = null;
+    try {
+      if (mode === 'readwrite') {
+        try { tx = db.transaction(DB_STORE, mode, { durability: 'strict' }); }
+        catch (e) { tx = db.transaction(DB_STORE, mode); }
+      } else {
+        tx = db.transaction(DB_STORE, mode);
+      }
+      tx.oncomplete = function () { resolve(); };
+      tx.onabort = function () { reject(tx.error || new Error('Sikertelen mentés')); };
+      action(tx.objectStore(DB_STORE));
+    } catch (error) {
+      try { if (tx) tx.abort(); } catch (e) { /* már lezárult */ }
+      reject(error);
+    }
+  });
+}
+function idbGet(key) {
+  return connect().then(function () {
+    var req = null;
+    return transaction('readonly', function (store) { req = store.get(key); })
+      .then(function () { return req ? req.result : undefined; });
+  });
+}
+function idbPut(key, value) {
+  return connect().then(function () {
+    return transaction('readwrite', function (store) { store.put(value, key); });
+  });
+}
+function idbDelete(keys) {
+  return connect().then(function () {
+    return transaction('readwrite', function (store) {
+      keys.forEach(function (key) { store.delete(key); });
+    });
+  });
+}
+function stamp() {
+  stateClock = Math.max(Date.now(), stateClock + 1);
+  return stateClock;
+}
+function snapshot() {
+  return {
+    chapter: currentChapter,
+    ratio: scrollRatio(),
+    top: readerEl.scrollTop,
+    width: readerEl.clientWidth,
+    edition: edition,
+    demo: activeDemo,
+    settings: Object.assign({}, settings),
+    bookmarks: bookmarks.slice(),
+    savedAt: stamp()
+  };
+}
+function stateFrom(storage, demo) {
+  try { return JSON.parse(window[storage].getItem(demo ? DEMO_MIRROR : STATE_MIRROR) || 'null'); }
+  catch (e) { return null; }
+}
+function mirror(storage, state) {
+  try {
+    var old = stateFrom(storage, state.demo === true);
+    if (old && (old.edition > state.edition ||
+        (old.edition === state.edition && (old.savedAt || 0) > state.savedAt))) return false;
+    window[storage].setItem(state.demo ? DEMO_MIRROR : STATE_MIRROR, JSON.stringify(state));
+    return true;
+  } catch (e) { return false; }
+}
+function cacheKey(kind, id) {
+  var url;
+  try { url = new URL(window.location.pathname, window.location.origin); }
+  catch (e) { url = new URL('https://konyvolvaso.invalid/'); }
+  url.searchParams.set('konyvolvaso-szotarral', kind + ':' + (id || ''));
+  return url.href;
+}
+function readerCache() {
+  if (!window.caches) return Promise.reject(new Error('Cache Storage nem érhető el'));
+  return window.caches.open(READER_CACHE);
+}
+function cacheJSON(cache, key) {
+  return cache.match(key).then(function (response) {
+    return response ? response.json() : null;
+  });
+}
+function putJSON(cache, key, value) {
+  return cache.put(key, new Response(JSON.stringify(value),
+    { headers: { 'Content-Type': 'application/json' } }));
+}
+function readIDBBook(slotDemo) {
+  return connect().then(function () {
+    var archive = null, state = null;
+    return transaction('readonly', function (store) {
+      archive = store.get(slotDemo ? DEMO_ARCHIVE_KEY : ARCHIVE_KEY);
+      state = store.get(slotDemo ? DEMO_STATE_KEY : STATE_KEY);
+    }).then(function () {
+      if (!archive.result) return null;
+      var id = archive.result.edition || (state.result && state.result.edition) || Date.now();
+      var record = Object.assign({}, archive.result, { edition: id });
+      return { archive: record, state: state.result, source: 'idb', slotDemo: slotDemo };
+    });
+  });
+}
+function readCacheBook(slotDemo) {
+  return readerCache().then(function (cache) {
+    var prefix = slotDemo ? 'demo-' : '';
+    return cacheJSON(cache, cacheKey(prefix + 'latest')).then(function (head) {
+      if (!head || !head.edition) return null;
+      return cache.match(cacheKey(prefix + 'archive', head.edition)).then(function (response) {
+        if (!response) return null;
+        return response.arrayBuffer().then(function (buffer) {
+          return cacheJSON(cache, cacheKey(prefix + 'state', head.edition)).then(function (state) {
+            return {
+              archive: { name: head.name, buffer: buffer, edition: head.edition, demo: head.demo === true },
+              state: state, source: 'cache', slotDemo: slotDemo
+            };
+          });
+        });
+      });
+    });
+  });
+}
+function readLocalBook(slotDemo) {
+  try {
+    var record = JSON.parse(window.localStorage.getItem(slotDemo ? DEMO_SMALL_ARCHIVE : SMALL_ARCHIVE) || 'null');
+    if (!record || !record.edition || typeof record.data !== 'string' ||
+        (!record.data && record.demo !== true)) return null;
+    var bytes = Uint8Array.from(atob(record.data), function (c) { return c.charCodeAt(0); });
+    return {
+      archive: { name: record.name, buffer: bytes.buffer, edition: record.edition, demo: record.demo === true },
+      state: stateFrom('localStorage', slotDemo), source: 'local', slotDemo: slotDemo
+    };
+  } catch (e) { return null; }
+}
+function writeIDBBook(archive, state) {
+  return connect().then(function () {
+    return transaction('readwrite', function (store) {
+      store.put(archive, archive.demo ? DEMO_ARCHIVE_KEY : ARCHIVE_KEY);
+      store.put(state, archive.demo ? DEMO_STATE_KEY : STATE_KEY);
+    });
+  });
+}
+function writeCacheBook(archive, state) {
+  return readerCache().then(function (cache) {
+    var prefix = archive.demo ? 'demo-' : '';
+    return cacheJSON(cache, cacheKey(prefix + 'latest')).then(function (old) {
+      return cache.put(cacheKey(prefix + 'archive', archive.edition),
+        new Response(archive.buffer, { headers: { 'Content-Type': 'application/epub+zip' } }))
+      .then(function () { return putJSON(cache, cacheKey(prefix + 'state', archive.edition), state); })
+      .then(function () {
+        // A mutató csak a teljes fájl és az állapot sikeres írása után változik.
+        return putJSON(cache, cacheKey(prefix + 'latest'),
+          { edition: archive.edition, name: archive.name, demo: archive.demo === true });
+      })
+      .then(function () {
+        if (old && old.edition && old.edition !== archive.edition) {
+          return Promise.allSettled([
+            cache.delete(cacheKey(prefix + 'archive', old.edition)),
+            cache.delete(cacheKey(prefix + 'state', old.edition))
+          ]);
+        }
+      });
+    });
+  });
+}
+function writeLocalBook(archive, state) {
+  // A kvótába beleférő kis EPUB tartaléka, ha sem az IDB, sem a Cache nem írható.
+  try {
+    if (archive.buffer.byteLength > 1024 * 1024) return false;
+    var bytes = new Uint8Array(archive.buffer);
+    var binary = '';
+    for (var i = 0; i < bytes.length; i += 32768) {
+      binary += String.fromCharCode.apply(null, bytes.subarray(i, i + 32768));
+    }
+    window.localStorage.setItem(archive.demo ? DEMO_SMALL_ARCHIVE : SMALL_ARCHIVE,
+      JSON.stringify({ name: archive.name, edition: archive.edition,
+        demo: archive.demo === true, data: btoa(binary) }));
+    return mirror('localStorage', state);
+  } catch (e) { return false; }
+}
+function persistBook(archive, state, existing) {
+  existing = existing || {};
+  return Promise.allSettled([
+    existing.idb ? Promise.resolve() : writeIDBBook(archive, state),
+    existing.cache ? Promise.resolve() : writeCacheBook(archive, state)
+  ]).then(function (results) {
+    var backends = {
+      idb: results[0].status === 'fulfilled',
+      cache: results[1].status === 'fulfilled',
+      local: !!existing.local
+    };
+    if (!backends.idb && !backends.cache && !backends.local) {
+      backends.local = writeLocalBook(archive, state);
+    }
+    if (backends.idb || backends.cache || backends.local) {
+      mirror('localStorage', state);
+      mirror('sessionStorage', state);
+    }
+    return backends;
+  });
+}
+function writeState(state) {
+  var ready = db ? Promise.resolve() : connect();
+  return ready.then(function () {
+    return transaction('readwrite', function (store) {
+      // Régebbi lap ne írja felül a másik lapon megnyitott új könyvet.
+      var key = state.demo ? DEMO_STATE_KEY : STATE_KEY;
+      var req = store.get(key);
+      req.onsuccess = function () {
+        if (req.result && req.result.edition === state.edition &&
+            (req.result.savedAt || 0) <= state.savedAt) {
+          store.put(state, key);
+        }
+      };
+    });
+  });
+}
+function writeCacheState(state) {
+  // Gyors görgetésnél mindig csak a legújabb várakozó pozíció íródik.
+  pendingCacheState = state;
+  if (!cacheWriting) {
+    cacheWriting = true;
+    cacheQueue = readerCache().then(function (cache) {
+      function step() {
+        if (!pendingCacheState) return Promise.resolve();
+        var next = pendingCacheState;
+        pendingCacheState = null;
+        return putJSON(cache, cacheKey(next.demo ? 'demo-state' : 'state', next.edition), next)
+          .then(step);
+      }
+      return step();
+    }).then(function () { cacheWriting = false; },
+            function (error) { cacheWriting = false; throw error; });
+  }
+  return cacheQueue;
+}
+function save() {
+  clearTimeout(scrollTimer);
+  if (!edition || rendering) return Promise.resolve(false);
+  lastScrollSave = Date.now();
+  var state = snapshot();
+  var ticket = ++saveRevision;
+  var localOK = mirror('localStorage', state);
+  var sessionOK = mirror('sessionStorage', state);
+  var tasks = [];
+  if (savedBackends.idb) tasks.push(writeState(state));
+  if (savedBackends.cache) tasks.push(writeCacheState(state));
+  return Promise.allSettled(tasks).then(function (results) {
+    var ok = localOK || results.some(function (r) { return r.status === 'fulfilled'; });
+    if (ticket === saveRevision && edition === state.edition && !ok) {
+      $('storageStatus').textContent = sessionOK
+        ? 'Az olvasási hely csak átmenetileg mentve.'
+        : 'Az olvasási hely mentése sikertelen.';
+    }
+    return ok;
+  });
+}
+function readSlots(slots) {
+  var jobs = [];
+  slots.forEach(function (slot) {
+    jobs.push(readIDBBook(slot));
+    jobs.push(readCacheBook(slot));
+  });
+  return Promise.allSettled(jobs).then(function (results) {
+    var candidates = [];
+    results.forEach(function (r) {
+      if (r.status === 'fulfilled' && r.value) candidates.push(r.value);
+    });
+    slots.forEach(function (slot) {
+      var local = readLocalBook(slot);
+      if (local) candidates.push(local);
+    });
+    return candidates;
+  });
+}
+function selectBook(candidates, demo) {
+  var matching = candidates.filter(function (c) { return (c.archive.demo === true) === demo; });
+  if (!matching.length) return null;
+  matching.sort(function (a, b) { return b.archive.edition - a.archive.edition; });
+  var chosen = matching[0];
+  var id = chosen.archive.edition;
+  var same = matching.filter(function (c) { return c.archive.edition === id; });
+  var states = same.map(function (c) { return c.state; });
+  ['localStorage', 'sessionStorage'].forEach(function (storage) {
+    states.push(stateFrom(storage, false));
+    states.push(stateFrom(storage, true));
+  });
+  states = states.filter(function (s) { return s && s.edition === id; })
+    .sort(function (a, b) { return (b.savedAt || 0) - (a.savedAt || 0); });
+  var saved = Object.assign(
+    { edition: id, chapter: 0, ratio: 0, settings: {}, bookmarks: [] },
+    states[0] || {}, { demo: demo });
+  var actualSlots = same.filter(function (c) { return c.slotDemo === demo; });
+  return {
+    chosen: chosen, saved: saved, demo: demo,
+    backends: {
+      idb: actualSlots.some(function (c) { return c.source === 'idb'; }),
+      cache: actualSlots.some(function (c) { return c.source === 'cache'; }),
+      local: actualSlots.some(function (c) { return c.source === 'local'; })
+    }
+  };
+}
+function updateBookSwitch() {
+  var btn = $('bookSwitchBtn');
+  btn.textContent = activeDemo ? 'Vissza a mentett könyvhöz' : 'Mintakönyv megnyitása';
+  btn.hidden = !book || (activeDemo && !hasRealBook);
+  $('deleteBookBtn').hidden = !hasRealBook;
+}
+function showSavedBook(choice) {
+  var chosen = choice.chosen, saved = choice.saved, demo = choice.demo;
+  var parsedReady = demo ? Promise.resolve(demoBook()) : parseEpub(chosen.archive);
+  return parsedReady.then(function (parsed) {
+    stateClock = Math.max(stateClock, saved.savedAt || 0, chosen.archive.edition);
+    saved.chapter = Math.max(0, Math.min(parsed.chapters.length - 1, Number(saved.chapter) || 0));
+    // A régi könyv mentése már kész; az új beállítások ne íródjanak bele.
+    edition = null;
+    if (!settingsFromLocal && sanitizeSettings(saved.settings)) saveSettings();
+    applySettings(true);
+    return openBook(parsed, saved).then(function () {
+      activeDemo = demo;
+      savedBackends = choice.backends;
+      edition = chosen.archive.edition;
+      if (!demo) hasRealBook = true;
+      updateBookSwitch();
+      var current = snapshot();
+      var repair = (!savedBackends.idb || !savedBackends.cache)
+        ? persistBook(chosen.archive, current, savedBackends)
+            .then(function (backends) { savedBackends = backends; })
+        : Promise.resolve();
+      return repair.then(function () { return save(); });
+    });
+  });
+}
+function restore() {
+  opening = true;
+  return readSlots([false, true]).then(function (candidates) {
+    var real = selectBook(candidates, false);
+    var demo = selectBook(candidates, true);
+    hasRealBook = !!real;
+    var repairDemo = (demo && !demo.backends.idb && !demo.backends.cache && !demo.backends.local)
+      ? persistBook(demo.chosen.archive, demo.saved, demo.backends)
+          .then(function (backends) { demo.backends = backends; })
+      : Promise.resolve();
+    return repairDemo.then(function () {
+      // Mindkét könyv saját olvasási helyét megőrizzük; a legutóbb
+      // megnyitott vagy olvasott könyv jelenik meg újra.
+      var options = [real, demo].filter(Boolean).sort(function (a, b) {
+        return (b.saved.savedAt || b.chosen.archive.edition) -
+               (a.saved.savedAt || a.chosen.archive.edition);
+      });
+      if (options.length) return showSavedBook(options[0]);
+    });
+  }).catch(function (error) {
+    showError('A mentett könyv nem tölthető be. ' + (error && error.message ? error.message : ''));
+  }).then(function () {
+    opening = false;
+    updateBookSwitch();
+  });
+}
+function openDemo() {
+  if (opening || activeDemo) return Promise.resolve();
+  opening = true;
+  var before = book ? save() : Promise.resolve(true);
+  return before.then(function () {
+    return readSlots([true]);
+  }).then(function (candidates) {
+    var previousDemo = selectBook(candidates, true);
+    if (previousDemo) return showSavedBook(previousDemo);
+    var id = stamp();
+    var archive = { name: 'Mintakönyv', edition: id, demo: true, buffer: new ArrayBuffer(0) };
+    var initial = {
+      chapter: 0, ratio: 0, top: 0, width: 0, edition: id, demo: true,
+      settings: Object.assign({}, settings), bookmarks: [], savedAt: stamp()
+    };
+    return persistBook(archive, initial).then(function (backends) {
+      edition = null;
+      return openBook(demoBook()).then(function () {
+        activeDemo = true;
+        savedBackends = backends;
+        if (backends.idb || backends.cache || backends.local) {
+          edition = id;
+          return save().then(function () {
+            $('storageStatus').textContent = 'A mintakönyv külön mentve.';
+          });
+        }
+        $('storageStatus').textContent = 'A mintakönyv nincs mentve.';
+        showError('A mintakönyv mentése sikertelen. A böngésző tárhelye nem érhető el.');
+      });
+    });
+  }).then(function () {
+    $('settingsPanel').hidden = true;
+  }).catch(function (error) {
+    showError('Nem sikerült megnyitni a mintakönyvet. ' + (error && error.message ? error.message : ''));
+  }).then(function () {
+    opening = false;
+    updateBookSwitch();
+  });
+}
+function returnToBook() {
+  if (opening || !activeDemo) return Promise.resolve();
+  opening = true;
+  return save().then(function () {
+    return readSlots([false]);
+  }).then(function (candidates) {
+    var real = selectBook(candidates, false);
+    if (!real) {
+      hasRealBook = false;
+      showError('Nincs mentett saját EPUB. Nyiss meg egy könyvet.');
+      return;
+    }
+    return showSavedBook(real).then(function () {
+      $('settingsPanel').hidden = true;
+    });
+  }).catch(function (error) {
+    showError('A mentett könyv nem tölthető be. ' + (error && error.message ? error.message : ''));
+  }).then(function () {
+    opening = false;
+    updateBookSwitch();
+  });
+}
+function deleteSavedBook() {
+  var jobs = [
+    idbDelete([ARCHIVE_KEY, STATE_KEY]).catch(function () { /* már nincs */ }),
+    readerCache().then(function (cache) {
+      return cacheJSON(cache, cacheKey('latest')).then(function (head) {
+        var keys = [cacheKey('latest')];
+        if (head && head.edition) {
+          keys.push(cacheKey('archive', head.edition));
+          keys.push(cacheKey('state', head.edition));
+        }
+        return Promise.allSettled(keys.map(function (key) { return cache.delete(key); }));
+      });
+    }).catch(function () { /* már nincs */ })
+  ];
+  try {
+    window.localStorage.removeItem(SMALL_ARCHIVE);
+    window.localStorage.removeItem(STATE_MIRROR);
+    window.sessionStorage.removeItem(STATE_MIRROR);
+  } catch (e) { /* tároló nem érhető el */ }
+  return Promise.allSettled(jobs).then(function () {
+    hasRealBook = false;
+    if (!activeDemo && book) {
+      edition = null;
+      if (book.revoke) book.revoke();
+      book = null;
+      bookmarks = [];
+      searchTexts = null;
+      contentEl.innerHTML = '';
+      closeDict();
+      closeDrawer();
+      $('page').hidden = true;
+      $('topbar').hidden = true;
+      $('bottombar').hidden = true;
+      $('start').hidden = false;
+      $('settingsPanel').hidden = true;
+      document.title = 'Könyvolvasó szótárral';
+    } else {
+      $('storageStatus').textContent = 'Mentett könyv törölve.';
+    }
+    updateBookSwitch();
+  });
+}
+$('bookSwitchBtn').addEventListener('click', function () {
+  if (activeDemo) returnToBook(); else openDemo();
+});
+var deleteArmed = false, deleteTimer = null;
+$('deleteBookBtn').addEventListener('click', function () {
+  var btn = $('deleteBookBtn');
+  if (!deleteArmed) {
+    deleteArmed = true;
+    btn.textContent = 'Biztos? Koppints újra a törléshez';
+    clearTimeout(deleteTimer);
+    deleteTimer = setTimeout(function () {
+      deleteArmed = false;
+      btn.textContent = 'Mentett könyv törlése';
+    }, 4000);
+    return;
+  }
+  deleteArmed = false;
+  clearTimeout(deleteTimer);
+  btn.textContent = 'Mentett könyv törlése';
+  deleteSavedBook();
+});
+window.addEventListener('pagehide', function () { save(); });
+document.addEventListener('visibilitychange', function () {
+  if (document.hidden) save();
+});
+
 /* ================= demo book ================= */
 function demoBook() {
   var chapters = [
@@ -28369,7 +28947,8 @@ function demoBook() {
 }
 
 /* ================= settings ================= */
-function applySettings() {
+function applySettings(initial) {
+  if (!initial) { saveSettings(); save(); }
   document.body.dataset.theme = settings.theme;
   document.documentElement.style.setProperty('--reader-size', settings.fontSize + 'px');
   document.documentElement.style.setProperty('--reader-leading', settings.leading);
@@ -28415,10 +28994,17 @@ var REMOVE_TAGS = { script: 1, style: 1, link: 1, meta: 1, title: 1, iframe: 1, 
 async function renderChapter(index, opts) {
   opts = opts || {};
   if (!book || index < 0 || index >= book.chapters.length) return;
+  rendering = true;
   currentChapter = index;
   closeDict();
   var chapter = book.chapters[index];
-  var html = await book.chapterHtml(index);
+  var html;
+  try {
+    html = await book.chapterHtml(index);
+  } catch (e) {
+    rendering = false;
+    throw e;
+  }
   var doc = new DOMParser().parseFromString(html, 'application/xhtml+xml');
   if (!doc.body || doc.querySelector('parsererror')) {
     doc = new DOMParser().parseFromString(html, 'text/html');
@@ -28526,21 +29112,30 @@ async function renderChapter(index, opts) {
   });
 
   requestAnimationFrame(function () {
+    function finishRender() {
+      updateProgress();
+      rendering = false;
+      save();
+    }
     if (opts.highlight) {
-      if (highlightInPage(opts.highlight.query, opts.highlight.occurrence)) { updateProgress(); return; }
+      if (highlightInPage(opts.highlight.query, opts.highlight.occurrence)) { finishRender(); return; }
     }
     if (opts.fragment) {
       var targetEl = contentEl.querySelector('[id="' + CSS.escape(opts.fragment) + '"]') ||
                      contentEl.querySelector('a[name="' + CSS.escape(opts.fragment) + '"]');
       if (targetEl) {
         readerEl.scrollTop += targetEl.getBoundingClientRect().top - readerEl.getBoundingClientRect().top - 16;
-        updateProgress();
+        finishRender();
         return;
       }
     }
-    var max = readerEl.scrollHeight - readerEl.clientHeight;
-    readerEl.scrollTop = opts.ratio ? opts.ratio * Math.max(0, max) : 0;
-    updateProgress();
+    if (opts.top != null && opts.width === readerEl.clientWidth) {
+      readerEl.scrollTop = opts.top;
+    } else {
+      var max = readerEl.scrollHeight - readerEl.clientHeight;
+      readerEl.scrollTop = opts.ratio ? opts.ratio * Math.max(0, max) : 0;
+    }
+    finishRender();
   });
 }
 
@@ -28556,7 +29151,15 @@ function updateProgress() {
   $('progressText').textContent =
     (currentChapter + 1) + ' / ' + book.chapters.length + ' fejezet · ' + Math.round(overall * 100) + '%';
 }
-readerEl.addEventListener('scroll', function () { updateProgress(); }, { passive: true });
+readerEl.addEventListener('scroll', function () {
+  updateProgress();
+  if (!rendering && edition) {
+    clearTimeout(scrollTimer);
+    var elapsed = Date.now() - lastScrollSave;
+    if (elapsed >= 100) save();
+    else scrollTimer = setTimeout(save, 100 - elapsed);
+  }
+}, { passive: true });
 
 contentEl.addEventListener('click', function (event) {
   var link = event.target.closest ? event.target.closest('a[data-chapter]') : null;
@@ -28599,10 +29202,23 @@ function highlightInPage(query, occurrence) {
 }
 
 /* ================= opening a book ================= */
-async function openBook(newBook) {
+async function openBook(newBook, saved) {
+  edition = null;
+  activeDemo = false;
+  $('storageStatus').textContent = '';
   if (book && book.revoke) book.revoke();
   book = newBook;
-  bookmarks = [];
+  bookmarks = (saved && Array.isArray(saved.bookmarks))
+    ? saved.bookmarks.filter(function (bm) {
+        return bm && isFinite(bm.chapter) && bm.chapter >= 0 && bm.chapter < book.chapters.length;
+      }).map(function (bm) {
+        return {
+          chapter: Math.floor(bm.chapter),
+          ratio: Math.min(1, Math.max(0, Number(bm.ratio) || 0)),
+          label: String(bm.label || book.chapters[Math.floor(bm.chapter)].label)
+        };
+      })
+    : [];
   searchTexts = null;
   $('searchInput').value = '';
   $('searchResults').innerHTML = '';
@@ -28630,11 +29246,17 @@ async function openBook(newBook) {
     var longestWord = book.title.split(/\s+/).reduce(function (m, w) { return Math.max(m, w.length); }, 0);
     $('coverPlaceholder').style.fontSize = longestWord > 12 ? '8px' : (longestWord > 9 ? '9px' : '10px');
   }
-  await renderChapter(0);
+  var startChapter = saved
+    ? Math.max(0, Math.min(book.chapters.length - 1, Number(saved.chapter) || 0))
+    : 0;
+  await renderChapter(startChapter, saved
+    ? { ratio: saved.ratio, top: saved.top, width: saved.width }
+    : undefined);
+  if (saved) $('storageStatus').textContent = 'Könyv visszatöltve a böngésző tárhelyéről.';
+  updateBookSwitch();
   loadDict();
 }
 
-var opening = false;
 async function openFile(file) {
   if (!file || opening) return;
   if (!/\.epub$/i.test(file.name)) {
@@ -28642,14 +29264,48 @@ async function openFile(file) {
     return;
   }
   opening = true;
-  $('startOpenBtn').textContent = 'Megnyitás…';
+  if (book) await save();
+  $('startOpenBtn').textContent = 'Megnyitás és mentés…';
   try {
-    var parsed = await parseEpub(file);
+    var persistent = null;
+    try {
+      if (navigator.storage && navigator.storage.persist) {
+        persistent = navigator.storage.persist().catch(function () { return false; });
+      }
+    } catch (e) { /* tartós tárhely engedélye nélkül is használható az IndexedDB */ }
+    var id = stamp();
+    var archive = { name: file.name, buffer: await file.arrayBuffer(), edition: id, demo: false };
+    var parsed = await parseEpub(archive);
+    var initial = {
+      chapter: 0, ratio: 0, top: 0, width: 0, edition: id, demo: false,
+      settings: Object.assign({}, settings), bookmarks: [], savedAt: stamp()
+    };
+    // A megnyitott könyv már az első oldalon rendelkezzen tartós másolattal;
+    // az új könyv felülírja a korábban mentettet.
+    var backends = await persistBook(archive, initial);
     await openBook(parsed);
+    savedBackends = backends;
+    if (backends.idb || backends.cache || backends.local) {
+      edition = id;
+      hasRealBook = true;
+      save();
+      $('storageStatus').textContent = 'Az EPUB mentve a böngészőben.';
+      if (persistent) {
+        persistent.then(function (granted) {
+          if (edition === id && granted) {
+            $('storageStatus').textContent = 'Az EPUB tartós tárhelyre mentve.';
+          }
+        });
+      }
+    } else {
+      $('storageStatus').textContent = 'Nincs mentve.';
+      showError('Az EPUB mentése sikertelen. A könyv csak most olvasható.');
+    }
   } catch (e) {
     showError(e && e.message ? e.message : 'Nem sikerült megnyitni a fájlt.');
   } finally {
     opening = false;
+    updateBookSwitch();
     $('startOpenBtn').innerHTML =
       '<svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg> EPUB megnyitása';
   }
@@ -28662,7 +29318,7 @@ $('fileInput').addEventListener('change', function (event) {
 function pickFile() { $('fileInput').click(); }
 $('startOpenBtn').addEventListener('click', pickFile);
 $('openBtn').addEventListener('click', pickFile);
-$('demoBtn').addEventListener('click', function () { openBook(demoBook()); });
+$('demoBtn').addEventListener('click', function () { openDemo(); });
 
 var dragDepth = 0;
 window.addEventListener('dragenter', function (e) {
@@ -28730,6 +29386,7 @@ function buildBookmarks() {
     del.addEventListener('click', function () {
       bookmarks.splice(i, 1);
       buildBookmarks();
+      save();
     });
     row.appendChild(btn);
     row.appendChild(del);
@@ -28770,6 +29427,7 @@ $('addBookmarkBtn').addEventListener('click', function () {
     label: book.chapters[currentChapter].label
   });
   buildBookmarks();
+  save();
 });
 
 /* ================= panels ================= */
@@ -28780,8 +29438,10 @@ function togglePanel(id) {
   $('searchPanel').hidden = true;
   panel.hidden = !willOpen;
   if (willOpen && id === 'searchPanel') $('searchInput').focus();
+  if (willOpen && id === 'settingsPanel') refillEmailField();
 }
 $('settingsBtn').addEventListener('click', function (e) { e.stopPropagation(); togglePanel('settingsPanel'); });
+$('startSettingsBtn').addEventListener('click', function (e) { e.stopPropagation(); togglePanel('settingsPanel'); });
 $('searchBtn').addEventListener('click', function (e) { e.stopPropagation(); togglePanel('searchPanel'); });
 document.addEventListener('click', function (e) {
   if (!e.target.closest('.panel')) {
@@ -29360,9 +30020,11 @@ function guessDir(word, prev, next) {
   });
   return hu > en ? 'hu' : 'en';
 }
-/* The email lives only on this device (localStorage, own key); it is never
-   baked into the file. With a valid address MyMemory raises the daily
-   quota from 5 000 to 50 000 characters via the de= parameter. */
+/* Az email csak ezen az eszközön él (localStorage + IndexedDB, saját
+   kulcsokkal); a fájlba soha nem kerül bele. Érvényes címmel a MyMemory
+   napi kerete 5 000-ről 50 000 karakterre nő a de= paraméterrel.
+   Minden változáskor azonnal mentődik, betöltéskor és a beállítások
+   megnyitásakor visszaíródik a mezőbe, hogy látható legyen. */
 var EMAIL_KEY = 'konyvolvaso-email-v1';
 function validEmail(value) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(value);
@@ -29372,6 +30034,14 @@ function storedEmail() {
     var value = (window.localStorage.getItem(EMAIL_KEY) || '').trim();
     return validEmail(value) ? value : '';
   } catch (e) { return ''; }
+}
+function saveEmail(value) {
+  try {
+    if (value) window.localStorage.setItem(EMAIL_KEY, value);
+    else window.localStorage.removeItem(EMAIL_KEY);
+  } catch (e) { /* tároló nem érhető el */ }
+  var job = value ? idbPut(EMAIL_IDB_KEY, value) : idbDelete([EMAIL_IDB_KEY]);
+  job.catch(function () { /* a localStorage-mentés akkor is megvan */ });
 }
 function updateEmailNote() {
   var input = $('emailInput'), note = $('emailNote');
@@ -29383,18 +30053,41 @@ function updateEmailNote() {
   note.textContent = invalid ? 'Érvénytelen email-cím.'
     : (value ? 'Mentve a telefonon.' : '');
 }
+function refillEmailField() {
+  var input = $('emailInput');
+  if (!input.value.trim()) {
+    var saved = storedEmail();
+    if (saved) input.value = saved;
+  }
+  updateEmailNote();
+}
 (function () {
   var input = $('emailInput');
+  var edited = false;
   try { input.value = window.localStorage.getItem(EMAIL_KEY) || ''; }
-  catch (e) { /* storage unavailable: field stays empty */ }
+  catch (e) { /* tároló nem érhető el: a mező üres marad */ }
   updateEmailNote();
-  input.addEventListener('input', function () {
-    var value = input.value.trim();
-    try {
-      if (value) window.localStorage.setItem(EMAIL_KEY, value);
-      else window.localStorage.removeItem(EMAIL_KEY);
-    } catch (e) { /* storage unavailable */ }
+  // Ha a localStorage üres (pl. törlődött), az IndexedDB-másolatból töltjük vissza.
+  idbGet(EMAIL_IDB_KEY).then(function (value) {
+    var saved = typeof value === 'string' ? value.trim() : '';
+    if (saved && !input.value.trim() && !edited) {
+      input.value = saved;
+      try { window.localStorage.setItem(EMAIL_KEY, saved); } catch (e) { /* nem kritikus */ }
+      updateEmailNote();
+    } else if (input.value.trim() && saved !== input.value.trim()) {
+      idbPut(EMAIL_IDB_KEY, input.value.trim()).catch(function () { /* nem kritikus */ });
+    }
+  }).catch(function () { /* IndexedDB nem érhető el: marad a localStorage */ });
+  function onEmailChange() {
+    edited = true;
+    saveEmail(input.value.trim());
     updateEmailNote();
+  }
+  input.addEventListener('input', onEmailChange);
+  input.addEventListener('change', onEmailChange);
+  input.addEventListener('blur', onEmailChange);
+  window.addEventListener('pagehide', function () {
+    if (edited) saveEmail(input.value.trim());
   });
 })();
 async function fetchOnline(word, dir) {
@@ -29552,8 +30245,9 @@ if ('serviceWorker' in navigator && /^https?:$/.test(window.location.protocol)) 
 })();
 
 
-applySettings();
+applySettings(true);
 loadDict();
+restore();
 </script>
 </body>
 </html>
