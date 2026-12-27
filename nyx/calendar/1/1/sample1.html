@@ -350,16 +350,199 @@ function holidaysOf(year){
 }
 function holidayName(d){return holidaysOf(d.getFullYear())[keyOf(d)]||"";}
 
-/* ---------- Adatok ---------- */
-var events=load(LS_EVENTS,[]);
-var settings=load(LS_SETTINGS,{theme:"auto"});
-var notified=load(LS_NOTIFIED,{});
-function load(k,fallback){
-  try{var v=localStorage.getItem(k);return v?JSON.parse(v):fallback;}catch(e){return fallback;}
+/* ---------- Adatok: mentés három helyre ----------
+   localStorage (azonnali) + IndexedDB + Cache Storage.
+   Minden változáskor azonnal mentünk mindhárom helyre; betöltéskor
+   a legfrissebb állapot (updatedAt/rev alapján) áll vissza bármelyikből.
+   Az üres kezdőállapot sosem kerül mentésre, így nem írhatja felül
+   a korábban mentett eseményeket. */
+var LS_STATE="nyx-calendar-state-v2";
+var IDB_NAME="nyx-calendar-db",IDB_STORE="kv",IDB_KEY="state";
+var CACHE_NAME="nyx-calendar-data-v1";
+var events=[],settings={theme:"auto"},notified={};
+var stateRev=0,stateUpdatedAt=0,stateKnown=false;
+var restoring=true,restoreDone=false,asyncPending=false;
+var pendingUpserts={},pendingDeletes={},pendingSettings=false,pendingNotified=false;
+
+function validEvent(e){return !!(e&&e.id&&e.title&&/^\d{4}-\d{2}-\d{2}$/.test(e.date||""));}
+function cleanState(s){
+  if(!s||typeof s!=="object"||!Array.isArray(s.events))return null;
+  return{rev:+s.rev||0,updatedAt:+s.updatedAt||0,
+    events:s.events.filter(validEvent),
+    settings:(s.settings&&typeof s.settings==="object")?s.settings:{theme:"auto"},
+    notified:(s.notified&&typeof s.notified==="object"&&!Array.isArray(s.notified))?s.notified:{}};
 }
-function save(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}
-if(!Array.isArray(events))events=[];
-events=events.filter(function(e){return e&&e.id&&e.title&&/^\d{4}-\d{2}-\d{2}$/.test(e.date||"");});
+function applyState(s){
+  events=s.events;settings=s.settings;notified=s.notified;
+  stateRev=s.rev;stateUpdatedAt=s.updatedAt;stateKnown=true;
+}
+function currentEnvelope(){
+  return{app:"nyx-calendar",version:2,rev:stateRev,updatedAt:stateUpdatedAt,
+    events:events,settings:settings,notified:notified};
+}
+/* localStorage: undefined = olvashatatlan/hibás (nem üres!), null = nincs mentve */
+function lsGet(k){
+  try{var v=localStorage.getItem(k);return v==null?null:JSON.parse(v);}
+  catch(e){return undefined;}
+}
+function lsSet(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}
+function lsWrite(env){
+  lsSet(LS_STATE,env);lsSet(LS_EVENTS,env.events);
+  lsSet(LS_SETTINGS,env.settings);lsSet(LS_NOTIFIED,env.notified);
+}
+
+/* Kezdő állapot localStorage-ból (új formátum, vagy a régi kulcsok) */
+var initialState=(function(){
+  var env=cleanState(lsGet(LS_STATE));
+  if(env)return env;
+  var ev=lsGet(LS_EVENTS),se=lsGet(LS_SETTINGS),no=lsGet(LS_NOTIFIED);
+  if(Array.isArray(ev)||(se&&typeof se==="object")||(no&&typeof no==="object"))
+    return cleanState({rev:0,updatedAt:0,events:Array.isArray(ev)?ev:[],settings:se,notified:no});
+  return null;
+})();
+if(initialState)applyState(initialState);
+
+/* IndexedDB */
+var idbPromise=null;
+function idbOpen(){
+  if(!idbPromise){
+    idbPromise=new Promise(function(resolve,reject){
+      if(!window.indexedDB){reject(new Error("no-idb"));return;}
+      var req=indexedDB.open(IDB_NAME,1);
+      req.onupgradeneeded=function(){req.result.createObjectStore(IDB_STORE);};
+      req.onsuccess=function(){resolve(req.result);};
+      req.onerror=function(){reject(req.error||new Error("idb"));};
+      req.onblocked=function(){reject(new Error("idb-blocked"));};
+    });
+    idbPromise.catch(function(){idbPromise=null;});
+  }
+  return idbPromise;
+}
+function idbGet(){
+  return idbOpen().then(function(db){
+    return new Promise(function(resolve,reject){
+      var req=db.transaction(IDB_STORE,"readonly").objectStore(IDB_STORE).get(IDB_KEY);
+      req.onsuccess=function(){resolve(req.result==null?null:req.result);};
+      req.onerror=function(){reject(req.error);};
+    });
+  });
+}
+function idbPut(env){
+  return idbOpen().then(function(db){
+    return new Promise(function(resolve,reject){
+      var tx=db.transaction(IDB_STORE,"readwrite");
+      tx.objectStore(IDB_STORE).put(JSON.stringify(env),IDB_KEY);
+      tx.oncomplete=function(){resolve(true);};
+      tx.onerror=function(){reject(tx.error);};
+      tx.onabort=function(){reject(tx.error);};
+    });
+  }).catch(function(){return false;});
+}
+
+/* Cache Storage */
+function cacheUrl(){
+  try{return new URL("./__nyx-calendar-state__.json",location.href).href;}
+  catch(e){return null;}
+}
+function cacheGet(){
+  var url=cacheUrl();
+  if(!window.caches||!url)return Promise.reject(new Error("no-cache"));
+  return caches.open(CACHE_NAME)
+    .then(function(c){return c.match(url);})
+    .then(function(r){return r?r.json():null;});
+}
+function cachePut(env){
+  var url=cacheUrl();
+  if(!window.caches||!url)return Promise.resolve(false);
+  return caches.open(CACHE_NAME)
+    .then(function(c){return c.put(url,new Response(JSON.stringify(env),{headers:{"Content-Type":"application/json"}}));})
+    .then(function(){return true;})
+    .catch(function(){return false;});
+}
+
+function writeAll(env,only){
+  if(!only||only.ls)lsWrite(env);
+  var jobs=[];
+  if(!only||only.idb)jobs.push(idbPut(env));
+  if(!only||only.cache)jobs.push(cachePut(env));
+  if(jobs.length){
+    asyncPending=true;
+    Promise.all(jobs).then(function(){asyncPending=false;});
+  }
+}
+/* Minden változáskor azonnal hívjuk. Visszaállítás közben az IndexedDB- és
+   Cache-írás vár, nehogy felülírja a még be nem olvasott mentést; a közben
+   történt módosítást a visszaállítás végén egyesítjük a mentett állapottal. */
+function persist(change){
+  change=change||{};
+  if(restoring){
+    if(change.upsert)pendingUpserts[change.upsert]=true;
+    if(change.upsertAll)events.forEach(function(e){pendingUpserts[e.id]=true;});
+    if(change.remove){pendingDeletes[change.remove]=true;delete pendingUpserts[change.remove];}
+    if(change.settings)pendingSettings=true;
+    if(change.notified)pendingNotified=true;
+  }
+  stateRev+=1;stateUpdatedAt=Date.now();stateKnown=true;
+  writeAll(currentEnvelope(),restoring?{ls:true,idb:false,cache:false}:null);
+}
+
+/* Visszaállítás IndexedDB-ből és Cache-ből: a legfrissebb nyer. */
+function readStore(p){
+  var timed=Promise.race([p,new Promise(function(resolve,reject){
+    setTimeout(function(){reject(new Error("timeout"));},2500);
+  })]);
+  return timed.then(function(v){
+    if(typeof v==="string"){try{v=JSON.parse(v);}catch(e){v=null;}}
+    return{ok:true,state:cleanState(v)};
+  },function(){return{ok:false,state:null};});
+}
+function isNewer(a,b){
+  if(!b)return true;
+  if(a.updatedAt!==b.updatedAt)return a.updatedAt>b.updatedAt;
+  return a.rev>b.rev;
+}
+var restorePromise=Promise.all([readStore(idbGet()),readStore(cacheGet())]).then(function(res){
+  var idbRes=res[0],cacheRes=res[1];
+  var best=initialState;
+  [idbRes.state,cacheRes.state].forEach(function(s){
+    if(s&&isNewer(s,best))best=s;
+  });
+  restoring=false;restoreDone=true;
+  if(best&&best!==initialState){
+    /* Frissebb mentés érkezett a másik két hely valamelyikéről:
+       visszaállítjuk, a közben történt módosításokat megtartva. */
+    var pendingEvents=events.filter(function(e){return pendingUpserts[e.id];});
+    var keepSettings=pendingSettings?settings:null;
+    var keepNotified=pendingNotified?notified:null;
+    applyState(best);
+    pendingEvents.forEach(function(pe){
+      var i=events.findIndex(function(x){return x.id===pe.id;});
+      if(i>=0)events[i]=pe;else events.push(pe);
+    });
+    Object.keys(pendingDeletes).forEach(function(id){
+      events=events.filter(function(x){return x.id!==id;});
+    });
+    if(keepSettings)settings=keepSettings;
+    if(keepNotified)Object.keys(keepNotified).forEach(function(k){notified[k]=keepNotified[k];});
+    stateRev+=1;stateUpdatedAt=Date.now();
+    writeAll(currentEnvelope(),{ls:true,idb:idbRes.ok,cache:cacheRes.ok});
+    applyTheme();render();checkReminders();
+    if(events.length)setStatus("Mentett adatok visszaállítva ("+events.length+" esemény).");
+  }else if(stateKnown){
+    /* A localStorage a legfrissebb: pótoljuk a másik két helyre is, de csak
+       ahonnan sikeresen olvastunk, ne írjunk felül ismeretlen állapotot. */
+    writeAll(currentEnvelope(),{ls:true,idb:idbRes.ok,cache:cacheRes.ok});
+  }
+  pendingUpserts={};pendingDeletes={};pendingSettings=false;pendingNotified=false;
+});
+/* Ha egy aszinkron mentés félbemaradt, kilépéskor újra kiírjuk. */
+function rewriteAll(){
+  if(restoreDone&&stateKnown&&asyncPending)writeAll(currentEnvelope());
+}
+document.addEventListener("visibilitychange",function(){
+  if(document.visibilityState==="hidden")rewriteAll();
+});
+window.addEventListener("pagehide",rewriteAll);
 
 var now=new Date();
 var viewYear=now.getFullYear(), viewMonth=now.getMonth();
@@ -601,7 +784,7 @@ $("evForm").addEventListener("submit",function(e){
     events.push(data);
     setStatus("Esemény mentve.");
   }
-  save(LS_EVENTS,events);
+  persist({upsert:data.id});
   selectedKey=data.date;
   var d=parseKey(data.date); viewYear=d.getFullYear(); viewMonth=d.getMonth();
   closeForm(); render(); checkReminders();
@@ -610,8 +793,9 @@ $("evForm").addEventListener("submit",function(e){
 $("deleteBtn").addEventListener("click",function(){$("confirmBox").classList.add("open");});
 $("confirmNo").addEventListener("click",function(){$("confirmBox").classList.remove("open");});
 $("confirmYes").addEventListener("click",function(){
-  events=events.filter(function(x){return x.id!==editingId;});
-  save(LS_EVENTS,events);
+  var delId=editingId;
+  events=events.filter(function(x){return x.id!==delId;});
+  persist({remove:delId});
   closeForm(); render(); setStatus("Esemény törölve.");
 });
 
@@ -621,7 +805,7 @@ $("menuBtn").addEventListener("click",function(e){e.stopPropagation();menu.class
 document.addEventListener("click",function(e){if(!menu.contains(e.target))menu.classList.remove("open");});
 $("menuTheme").addEventListener("click",function(){
   settings.theme=settings.theme==="auto"?"light":settings.theme==="light"?"dark":"auto";
-  save(LS_SETTINGS,settings);applyTheme();
+  persist({settings:true});applyTheme();
 });
 
 /* ---------- Értesítések ---------- */
@@ -673,7 +857,7 @@ function checkReminders(){
   Object.keys(notified).forEach(function(k){
     if(nowMs-notified[k]>7*86400000){delete notified[k];changed=true;}
   });
-  if(changed)save(LS_NOTIFIED,notified);
+  if(changed)persist({notified:true});
 }
 setInterval(checkReminders,30000);
 checkReminders();
@@ -716,7 +900,7 @@ $("importFile").addEventListener("change",function(){
       var i=events.findIndex(function(x){return x.id===clean.id;});
       if(i>=0){events[i]=clean;updated++;}else{events.push(clean);added++;}
     });
-    save(LS_EVENTS,events);render();
+    persist({upsertAll:true});render();
     setStatus("Import kész: "+added+" új, "+updated+" frissített esemény.");
   }).catch(function(){setStatus("Import sikertelen: hibás fájl.");});
 });
