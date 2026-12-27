@@ -282,6 +282,11 @@
   .dict-headword { font-weight: 700; font-size: 16.5px; margin-top: 3px; }
   .dict-senses { font-size: 16px; line-height: 1.5; margin-top: 2px; overflow-wrap: break-word; }
   .dict-none { color: var(--muted); font-size: 15.5px; margin-top: 6px; }
+  .dict-status { color: var(--muted); font-size: 15px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); }
+  .dict-src {
+    flex: none; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: none;
+    color: var(--accent); border: 1px solid var(--border); border-radius: 999px; padding: 2px 8px;
+  }
   .speak-btn {
     flex: none; display: inline-flex; align-items: center; gap: 5px; min-height: 36px;
     border: 1px solid var(--border); background: transparent; color: var(--ink);
@@ -433,6 +438,13 @@
     <div class="segmented" id="dictSeg">
       <button data-dict-value="on">Be</button>
       <button data-dict-value="off">Ki</button>
+    </div>
+  </div>
+  <div class="setting">
+    <div class="setting-label"><span>Online kiegészítés</span></div>
+    <div class="segmented" id="onlineSeg">
+      <button data-online-value="on">Be</button>
+      <button data-online-value="off">Ki</button>
     </div>
   </div>
   <div class="install-row" hidden style="justify-content:flex-start;margin:0 0 14px"><button type="button" class="install-btn">Telepítés</button><span class="hint"></span></div>
@@ -28300,7 +28312,8 @@ var settings = {
   theme: (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light',
   font: 'serif',
   justify: false,
-  dict: true
+  dict: true,
+  online: true
 };
 var readerEl = $('reader'), contentEl = $('content');
 
@@ -28367,6 +28380,9 @@ function applySettings() {
   });
   document.querySelectorAll('#dictSeg button').forEach(function (b) {
     b.classList.toggle('active', (b.dataset.dictValue === 'on') === settings.dict);
+  });
+  document.querySelectorAll('#onlineSeg button').forEach(function (b) {
+    b.classList.toggle('active', (b.dataset.onlineValue === 'on') === settings.online);
   });
 }
 
@@ -28781,6 +28797,10 @@ $('dictSeg').addEventListener('click', function (e) {
   var btn = e.target.closest('button[data-dict-value]');
   if (btn) { settings.dict = btn.dataset.dictValue === 'on'; if (!settings.dict) closeDict(); applySettings(); }
 });
+$('onlineSeg').addEventListener('click', function (e) {
+  var btn = e.target.closest('button[data-online-value]');
+  if (btn) { settings.online = btn.dataset.onlineValue === 'on'; applySettings(); }
+});
 $('justifySeg').addEventListener('click', function (e) {
   var btn = e.target.closest('button[data-justify-value]');
   if (btn) { settings.justify = btn.dataset.justifyValue === 'on'; applySettings(); }
@@ -29172,6 +29192,7 @@ function clearDictMark() {
   dictMark = null;
 }
 function closeDict() {
+  dictRequestId++;
   var card = $('dictCard');
   if (card) card.hidden = true;
   clearDictMark();
@@ -29226,17 +29247,7 @@ function speak(text, lang) {
   } catch (e) { /* no speech available */ }
 }
 var SPEAKER_SVG = '<svg viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18 6a8.5 8.5 0 0 1 0 12"/></svg>';
-function showDict(word, results) {
-  $('dictWord').textContent = word;
-  var body = $('dictBody');
-  body.innerHTML = '';
-  if (!results.length) {
-    var none = document.createElement('div');
-    none.className = 'dict-none';
-    none.textContent = 'Nincs a szótárban.';
-    body.appendChild(none);
-  }
-  results.forEach(function (r) {
+function appendDictEntry(body, word, r) {
     var entry = document.createElement('div');
     entry.className = 'dict-entry';
     var dirRow = document.createElement('div');
@@ -29245,6 +29256,12 @@ function showDict(word, results) {
     dirLabel.textContent = r.dir === 'hu' ? 'Magyar → Angol' : 'Angol → Magyar';
     dirLabel.style.flex = '1';
     dirRow.appendChild(dirLabel);
+    if (r.online) {
+      var src = document.createElement('span');
+      src.className = 'dict-src';
+      src.textContent = r.online === 'learned' ? 'Online tanult' : 'Online';
+      dirRow.appendChild(src);
+    }
     var speakBtn = document.createElement('button');
     speakBtn.className = 'speak-btn';
     speakBtn.innerHTML = SPEAKER_SVG + '<span>Kiejtés</span>';
@@ -29266,8 +29283,137 @@ function showDict(word, results) {
     sensesEl.textContent = senses.slice(0, 10).join('; ') + (senses.length > 10 ? ' …' : '');
     entry.appendChild(sensesEl);
     body.appendChild(entry);
-  });
+}
+function showDict(word, results) {
+  $('dictWord').textContent = word;
+  var body = $('dictBody');
+  body.innerHTML = '';
+  if (!results.length) {
+    var none = document.createElement('div');
+    none.className = 'dict-none';
+    none.textContent = 'Nincs a szótárban.';
+    body.appendChild(none);
+  }
+  results.forEach(function (r) { appendDictEntry(body, word, r); });
   $('dictCard').hidden = false;
+}
+
+/* ----- online supplement (MyMemory) + learned words ----- */
+var LEARNED_KEY = 'konyvolvaso-tanult-szavak-v1';
+var dictRequestId = 0;
+function loadLearned() {
+  try {
+    var raw = window.localStorage.getItem(LEARNED_KEY);
+    var obj = raw ? JSON.parse(raw) : null;
+    return (obj && typeof obj === 'object') ? obj : {};
+  } catch (e) { return {}; }
+}
+function learnedLookup(word) {
+  var all = loadLearned();
+  var out = [];
+  ['hu', 'en'].forEach(function (dir) {
+    var hit = all[dir + ':' + word];
+    if (hit && hit.senses) {
+      out.push({ dir: dir, head: hit.head || word, senses: hit.senses, online: 'learned' });
+    }
+  });
+  return out;
+}
+function saveLearned(dir, word, translation) {
+  try {
+    var all = loadLearned();
+    all[dir + ':' + word] = { head: word, senses: translation };
+    var keys = Object.keys(all);
+    if (keys.length > 5000) { // keep the store bounded: drop oldest entries
+      keys.slice(0, keys.length - 5000).forEach(function (k) { delete all[k]; });
+    }
+    window.localStorage.setItem(LEARNED_KEY, JSON.stringify(all));
+  } catch (e) { /* storage unavailable: online result still shows */ }
+}
+function guessDir(word, prev, next) {
+  var hu = 0, en = 0;
+  if (/[áéíóöőúüű]/.test(word)) hu += 3;
+  if (/(sz|gy|ty|ny|cs|zs|dz)/.test(word)) hu += 2;
+  if (/(th|wh|ph|ck|sh)/.test(word)) en += 2;
+  if (/[wxq]/.test(word)) en += 2;
+  if (/(^|[^gtnl])y/.test(word)) en += 1;
+  if (/y$/.test(word)) en += 2;
+  if (/(ing|ed|ly|tion|sion|ness|ment|ful|less|est|ity|ance|ence|able|ible|ous|ive|ship|hood)$/.test(word)) en += 2;
+  if (/(nak|nek|ban|ben|ból|ből|tól|től|hoz|hez|höz|val|vel|ként|ság|ség)$/.test(word)) hu += 2;
+  [prev, next].forEach(function (n) {
+    if (!n) return;
+    var inHu = !!lookupHu(n), inEn = !!lookupEn(n);
+    if (inHu && !inEn) hu += 2;
+    if (inEn && !inHu) en += 2;
+  });
+  return hu > en ? 'hu' : 'en';
+}
+async function fetchOnline(word, dir) {
+  var other = dir === 'hu' ? 'en' : 'hu';
+  var url = 'https://api.mymemory.translated.net/get?q=' + encodeURIComponent(word) +
+            '&langpair=' + encodeURIComponent(dir + '|' + other);
+  var controller = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+  var timer = controller ? setTimeout(function () { controller.abort(); }, 12000) : null;
+  try {
+    var res = await fetch(url, controller ? { signal: controller.signal } : undefined);
+    var data = null;
+    try { data = await res.json(); } catch (e) { /* non-JSON body */ }
+    var text = (data && data.responseData && data.responseData.translatedText) || '';
+    var details = (data && data.responseDetails) || '';
+    var status = (data && data.responseStatus) || res.status;
+    if (res.status === 429 || Number(status) === 429 ||
+        /MYMEMORY WARNING|USED ALL AVAILABLE|FREE TRANSLATIONS FOR TODAY/i.test(text + ' ' + details)) {
+      return { quota: true };
+    }
+    text = String(text).trim();
+    if (!res.ok || !text || /^(INVALID|QUERY LENGTH|NO QUERY|PLEASE SELECT)/i.test(text)) {
+      return { error: true };
+    }
+    if (text.toLowerCase() === word.toLowerCase()) return { same: true };
+    return { text: text };
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+async function onlineLookup(word, displayWord, prev, next, requestId) {
+  var body = $('dictBody');
+  var status = document.createElement('div');
+  status.className = 'dict-status';
+  status.textContent = 'Keresés online…';
+  body.appendChild(status);
+  function stillCurrent() {
+    return requestId === dictRequestId && !$('dictCard').hidden;
+  }
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    status.textContent = 'Nincs netkapcsolat.';
+    return;
+  }
+  try {
+    var dir = guessDir(word, prev, next);
+    var result = await fetchOnline(word, dir);
+    if (!stillCurrent()) return;
+    if (result.same) { // probably the other language: try the reverse direction once
+      dir = dir === 'hu' ? 'en' : 'hu';
+      result = await fetchOnline(word, dir);
+      if (!stillCurrent()) return;
+    }
+    if (result.quota) {
+      status.textContent = 'Online keret elfogyott mára.';
+      return;
+    }
+    if (result.error || result.same || !result.text) {
+      status.textContent = result.same ? 'Online sem találta.' : 'Online keresés nem sikerült.';
+      return;
+    }
+    saveLearned(dir, word, result.text);
+    status.remove();
+    appendDictEntry(body, displayWord,
+      { dir: dir, head: word, senses: result.text, online: 'fresh' });
+  } catch (e) {
+    if (!stillCurrent()) return;
+    status.textContent = (typeof navigator !== 'undefined' && navigator.onLine === false)
+      ? 'Nincs netkapcsolat.' : 'Online keresés nem sikerült.';
+  }
 }
 async function dictTap(event) {
   if (Date.now() - lastSwipeAt < 400) return;
@@ -29298,7 +29444,14 @@ async function dictTap(event) {
       return;
     }
   }
-  showDict(hit.word, dictLookup(word, hit.prev, hit.next));
+  var results = dictLookup(word, hit.prev, hit.next);
+  var learned = learnedLookup(word).filter(function (r) {
+    return !results.some(function (x) { return x.dir === r.dir; });
+  });
+  showDict(hit.word, results.concat(learned));
+  if (!results.length && !learned.length && settings.online) {
+    onlineLookup(word, hit.word, hit.prev, hit.next, ++dictRequestId);
+  }
 }
 
 /* ================= PWA: service worker + install ================= */
