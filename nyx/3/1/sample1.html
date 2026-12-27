@@ -234,6 +234,13 @@
     width: 100%; padding: 12px 14px; font-size: 16px; border-radius: 11px;
     border: 1px solid var(--border); background: var(--sheet); color: var(--ink);
   }
+  #emailInput {
+    width: 100%; padding: 12px 14px; font-size: 16px; border-radius: 11px;
+    border: 1px solid var(--border); background: var(--sheet); color: var(--ink);
+  }
+  #emailInput.invalid { border-color: var(--error-border); }
+  .email-note { font-size: 13px; color: var(--muted); margin: 6px 2px 0; min-height: 16px; }
+  .email-note.invalid { color: var(--error-ink); }
   #searchMeta { font-size: 13px; color: var(--muted); margin: 10px 2px 4px; min-height: 16px; }
   #searchResults { max-height: 52dvh; overflow-y: auto; margin: 4px -6px -6px; padding: 0 6px 6px; }
   .search-result {
@@ -446,6 +453,11 @@
       <button data-online-value="on">Be</button>
       <button data-online-value="off">Ki</button>
     </div>
+  </div>
+  <div class="setting">
+    <div class="setting-label"><label for="emailInput">Email (nagyobb keret)</label></div>
+    <input type="email" id="emailInput" placeholder="nev@pelda.hu" autocomplete="email" inputmode="email" spellcheck="false">
+    <div class="email-note" id="emailNote" aria-live="polite"></div>
   </div>
   <div class="install-row" hidden style="justify-content:flex-start;margin:0 0 14px"><button type="button" class="install-btn">Telepítés</button><span class="hint"></span></div>
   <div class="program-id">Program ID : 3d0f160efc1b3421</div>
@@ -29348,10 +29360,49 @@ function guessDir(word, prev, next) {
   });
   return hu > en ? 'hu' : 'en';
 }
+/* The email lives only on this device (localStorage, own key); it is never
+   baked into the file. With a valid address MyMemory raises the daily
+   quota from 5 000 to 50 000 characters via the de= parameter. */
+var EMAIL_KEY = 'konyvolvaso-email-v1';
+function validEmail(value) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(value);
+}
+function storedEmail() {
+  try {
+    var value = (window.localStorage.getItem(EMAIL_KEY) || '').trim();
+    return validEmail(value) ? value : '';
+  } catch (e) { return ''; }
+}
+function updateEmailNote() {
+  var input = $('emailInput'), note = $('emailNote');
+  var value = input.value.trim();
+  var invalid = value !== '' && !validEmail(value);
+  input.classList.toggle('invalid', invalid);
+  input.setAttribute('aria-invalid', invalid ? 'true' : 'false');
+  note.classList.toggle('invalid', invalid);
+  note.textContent = invalid ? 'Érvénytelen email-cím.'
+    : (value ? 'Mentve a telefonon.' : '');
+}
+(function () {
+  var input = $('emailInput');
+  try { input.value = window.localStorage.getItem(EMAIL_KEY) || ''; }
+  catch (e) { /* storage unavailable: field stays empty */ }
+  updateEmailNote();
+  input.addEventListener('input', function () {
+    var value = input.value.trim();
+    try {
+      if (value) window.localStorage.setItem(EMAIL_KEY, value);
+      else window.localStorage.removeItem(EMAIL_KEY);
+    } catch (e) { /* storage unavailable */ }
+    updateEmailNote();
+  });
+})();
 async function fetchOnline(word, dir) {
   var other = dir === 'hu' ? 'en' : 'hu';
+  var email = storedEmail();
   var url = 'https://api.mymemory.translated.net/get?q=' + encodeURIComponent(word) +
-            '&langpair=' + encodeURIComponent(dir + '|' + other);
+            '&langpair=' + encodeURIComponent(dir + '|' + other) +
+            (email ? '&de=' + encodeURIComponent(email) : '');
   var controller = (typeof AbortController !== 'undefined') ? new AbortController() : null;
   var timer = controller ? setTimeout(function () { controller.abort(); }, 12000) : null;
   try {
