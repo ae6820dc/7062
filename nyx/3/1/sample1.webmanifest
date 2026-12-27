@@ -1,6 +1,6 @@
 {
-  "name": "Könyvolvasó szótárral",
-  "short_name": "Olvasó",
+  "name": "Könyvolvasó",
+  "short_name": "Könyvolvasó",
   "lang": "hu",
   "start_url": "./sample1.html",
   "scope": "./",
