@@ -111,6 +111,26 @@
   }
   #nextCardBtn:hover { border-color: var(--accent); color: var(--accent); }
 
+  /* ---------- pull to refresh ---------- */
+  #ptr {
+    position: fixed; top: calc(env(safe-area-inset-top, 0px) + 10px); left: 50%; z-index: 75;
+    display: flex; align-items: center; gap: 8px;
+    padding: 9px 16px 9px 12px; border-radius: 999px;
+    background: var(--bar); color: var(--ink); border: 1px solid var(--border);
+    box-shadow: 0 8px 26px rgba(0,0,0,.24);
+    font-size: 14.5px; font-weight: 600; white-space: nowrap;
+    opacity: 0; pointer-events: none;
+    transform: translate(-50%, -160%);
+  }
+  #ptr.settling { transition: transform .22s ease, opacity .22s ease; }
+  #ptr svg {
+    width: 19px; height: 19px; flex: none; fill: none; stroke: currentColor;
+    stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+  }
+  #ptr.armed { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  #ptr.refreshing svg { animation: ptr-spin .8s linear infinite; }
+  @keyframes ptr-spin { to { transform: rotate(360deg); } }
+
   /* ---------- bottom bar ---------- */
   #bottombar {
     flex: none; position: relative; display: flex; align-items: center; gap: 8px;
@@ -328,10 +348,11 @@
     .btn-secondary { margin-left: 0; margin-top: 10px; }
   }
   @media (prefers-reduced-motion: reduce) {
-    #drawer, #scrim, #progressFill { transition: none; }
+    #drawer, #scrim, #progressFill, #ptr.settling { transition: none; }
+    #ptr.refreshing svg { animation: none; }
   }
   @media print {
-    #topbar, #bottombar, #drawer, #scrim, .panel, #nextCard { display: none !important; }
+    #topbar, #bottombar, #drawer, #scrim, .panel, #nextCard, #ptr { display: none !important; }
     #reader { overflow: visible; }
     #page { box-shadow: none; margin: 0; max-width: none; }
   }
@@ -392,6 +413,11 @@
     <div id="progressText"></div>
     <button class="nav-btn" id="nextBtn" aria-label="Következő fejezet"><span class="nav-label">Következő </span>›</button>
   </footer>
+</div>
+
+<div id="ptr" aria-hidden="true">
+  <svg id="ptrIcon" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 3v4h-4"/></svg>
+  <span id="ptrText">Frissítés</span>
 </div>
 
 <div id="scrim"></div>
@@ -29579,6 +29605,121 @@ readerEl.addEventListener('touchend', function (e) {
     else renderChapter(currentChapter - 1, { ratio: 1 });
   }
 }, { passive: true });
+
+/* ================= pull to refresh (lehúzásos frissítés) =================
+   Csak a lap tetejéről induló, egyértelmű lefelé húzás frissít, így
+   telepített (standalone) módban is működik, ahol a böngésző saját
+   lehúzós frissítése nem elérhető. A figyelő csak az olvasófelületen
+   és a felső sávon van: a szótárkártya, a panelek és a fiók húzása
+   nem indítja el.
+   A mentett könyv, pozíció, beállítások és email újratöltés után
+   ugyanott folytatódik. */
+(function () {
+  var ptrEl = $('ptr'), ptrIcon = $('ptrIcon'), ptrText = $('ptrText');
+  var THRESHOLD = 80;
+  var startX = 0, startY = 0, touchId = null;
+  var candidate = false, pulling = false, armed = false, refreshing = false;
+
+  function overlayOpen() {
+    return !$('settingsPanel').hidden || !$('searchPanel').hidden ||
+           $('drawer').classList.contains('open');
+  }
+  function show(dy) {
+    var y = Math.min(dy * 0.6, 96);
+    ptrEl.classList.remove('settling');
+    ptrEl.style.opacity = String(Math.min(1, dy / 36));
+    ptrEl.style.transform = 'translate(-50%, calc(-160% + ' + y + 'px))';
+    ptrIcon.style.transform = 'rotate(' + Math.min(dy * 2.4, 300) + 'deg)';
+    var nowArmed = dy >= THRESHOLD;
+    if (nowArmed !== armed) {
+      armed = nowArmed;
+      ptrEl.classList.toggle('armed', armed);
+      ptrText.textContent = armed ? 'Engedd el' : 'Frissítés';
+      if (armed && navigator.vibrate) navigator.vibrate(8);
+    }
+  }
+  function hide() {
+    pulling = false; armed = false;
+    ptrEl.classList.remove('armed');
+    ptrEl.classList.add('settling');
+    ptrEl.style.opacity = '0';
+    ptrEl.style.transform = 'translate(-50%, -160%)';
+    ptrText.textContent = 'Frissítés';
+  }
+  function refresh() {
+    refreshing = true;
+    ptrEl.classList.remove('armed', 'settling');
+    ptrEl.classList.add('refreshing');
+    ptrEl.style.opacity = '1';
+    ptrEl.style.transform = 'translate(-50%, 6px)';
+    ptrIcon.style.transform = '';
+    ptrText.textContent = 'Frissítés…';
+    saveSettings();
+    var flushed = Promise.resolve();
+    try { flushed = Promise.resolve(save()); } catch (e) { /* mentés nélkül is frissít */ }
+    Promise.race([
+      flushed.catch(function () {}),
+      new Promise(function (resolve) { setTimeout(resolve, 900); })
+    ]).then(function () { window.location.reload(); });
+  }
+  function trackedTouch(e) {
+    for (var i = 0; i < e.changedTouches.length; i++) {
+      if (e.changedTouches[i].identifier === touchId) return e.changedTouches[i];
+    }
+    return null;
+  }
+
+  function onTouchStart(e) {
+    if (refreshing) return;
+    if (e.touches.length !== 1) {
+      if (pulling) hide();
+      candidate = false; touchId = null;
+      return;
+    }
+    candidate = false; pulling = false; armed = false;
+    if (readerEl.scrollTop >= 1 || overlayOpen()) { touchId = null; return; }
+    var sel = window.getSelection ? window.getSelection() : null;
+    if (sel && !sel.isCollapsed) { touchId = null; return; }
+    var t = e.changedTouches[0];
+    touchId = t.identifier; startX = t.clientX; startY = t.clientY;
+    candidate = true;
+  }
+
+  function onTouchMove(e) {
+    if (!candidate || touchId === null) return;
+    var t = trackedTouch(e);
+    if (!t) return;
+    var dx = t.clientX - startX, dy = t.clientY - startY;
+    if (!pulling) {
+      // Felfelé görgetés vagy vízszintes mozdulat: nem frissítés.
+      if (dy < -12 || (Math.abs(dx) > 24 && Math.abs(dx) > Math.abs(dy))) {
+        candidate = false; touchId = null;
+        return;
+      }
+      if (dy <= 10 || dy <= Math.abs(dx) * 1.4) return;
+      pulling = true;
+    }
+    e.preventDefault();
+    show(Math.max(0, dy));
+  }
+
+  function end(e, cancelled) {
+    if (touchId === null || !trackedTouch(e)) return;
+    var wasPulling = pulling, wasArmed = armed;
+    candidate = false; touchId = null;
+    if (!wasPulling) return;
+    e.preventDefault(); // a húzás vége ne koppintásként hasson (szótár, link, gomb)
+    lastSwipeAt = Date.now();
+    if (!cancelled && wasArmed) refresh();
+    else hide();
+  }
+  [readerEl, $('topbar')].forEach(function (el) {
+    el.addEventListener('touchstart', onTouchStart, { passive: true });
+    el.addEventListener('touchmove', onTouchMove, { passive: false });
+    el.addEventListener('touchend', function (e) { end(e, false); }, { passive: false });
+    el.addEventListener('touchcancel', function (e) { end(e, true); }, { passive: false });
+  });
+})();
 
 
 /* ================= dictionary (hu-eng, embedded, deflate+base64) ================= */
