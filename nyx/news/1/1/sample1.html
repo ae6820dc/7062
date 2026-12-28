@@ -28253,6 +28253,9 @@ async function dictTap(event) {
   var sel = window.getSelection ? window.getSelection() : null;
   if (sel && !sel.isCollapsed && sel.toString().trim().length > 0 &&
       event.detail === 0) return;
+  if (sel && !sel.isCollapsed) {
+    try { sel.removeAllRanges(); } catch (e) { /* kijelölés maradhat */ }
+  }
   var hit = wordAtPoint(event.clientX, event.clientY);
   if (!hit) { closeDict(); return; }
   clearDictMark();
@@ -28478,7 +28481,25 @@ $('articleTranslateBtn').addEventListener('click',async function(){
 });
 
 /* ================= szóra koppintás ================= */
+/* Egérrel (PC) az első kattintást a böngésző szövegkijelölésre
+   használja, ezért egérnél/tollnál felengedéskor keresünk, ha nem
+   volt húzás; húzásnál marad a kijelölés. Érintésnél koppintás. */
+var mouseDownAt=null,suppressDictClickUntil=0;
+$('main').addEventListener('pointerdown',function(ev){
+  if(ev.pointerType==='touch'||ev.button!==0)return;
+  mouseDownAt={x:ev.clientX,y:ev.clientY,target:ev.target};
+});
+document.addEventListener('pointerup',function(ev){
+  if(!mouseDownAt||ev.pointerType==='touch')return;
+  var down=mouseDownAt;mouseDownAt=null;
+  var moved=Math.hypot(ev.clientX-down.x,ev.clientY-down.y);
+  suppressDictClickUntil=Date.now()+400;
+  if(moved>6)return;
+  if(down.target.closest('button,a,img,input,#settingsPanel'))return;
+  dictTap({clientX:down.x,clientY:down.y,detail:1});
+});
 $('main').addEventListener('click',function(ev){
+  if(Date.now()<suppressDictClickUntil)return;
   if(ev.target.closest('button,a,img,input,#settingsPanel'))return;
   dictTap(ev);
 });
