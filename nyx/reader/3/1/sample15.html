@@ -30332,9 +30332,11 @@ async function dictTap(event) {
   if (sel && !sel.isCollapsed) {
     try { sel.removeAllRanges(); } catch (e) { /* kijelölés maradhat */ }
   }
+  // A normalize() összevonhatja a szövegcsomópontokat, ezért előbb töröljük a kiemelést.
+  clearDictMark();
   var hit = wordAtPoint(event.clientX, event.clientY);
   if (!hit) { closeDict(); return; }
-  clearDictMark();
+  $('dictCard').scrollTop = 0;
   try {
     var range = document.createRange();
     range.setStart(hit.node, hit.start);
