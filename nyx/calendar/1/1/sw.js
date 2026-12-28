@@ -1,4 +1,4 @@
-const cacheName = "naptar-d477aecb70ec3ea0";
+const cacheName = "naptar-d477aecb70ec3ea0-v2";
 const files = ["./sample1.html", "./sample1.webmanifest", "../../../reader/icons/icon-192.png", "../../../reader/icons/icon-512.png"];
 
 self.addEventListener("install", event => {
@@ -12,7 +12,7 @@ self.addEventListener("install", event => {
 self.addEventListener("activate", event => {
   event.waitUntil((async () => {
     const keys = await caches.keys();
-    await Promise.all(keys.filter(k => k !== cacheName).map(k => caches.delete(k)));
+    await Promise.all(keys.filter(k => k.startsWith("naptar-") && k !== cacheName).map(k => caches.delete(k)));
     await self.clients.claim();
   })());
 });

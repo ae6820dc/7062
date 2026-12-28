@@ -65,7 +65,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .btn[hidden]{display:none}
 
 .navrow{display:flex;align-items:center;gap:8px;margin:14px 0 12px;flex-wrap:wrap}
-.navrow select{min-height:40px;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:8px 10px;font-weight:600}
+.navrow select,.navrow input{min-height:40px;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:8px 10px;font-weight:600}
+.navrow input{width:96px;text-align:center;font-size:16px}
 .navrow .hint{color:var(--muted);font-size:13px;margin-left:auto}
 
 .layout{display:grid;grid-template-columns:1fr;gap:14px;align-items:start}
@@ -180,7 +181,8 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:18px 0 8px}
   <div class="navrow">
     <button class="btn icon" id="prevBtn" type="button" aria-label="Előző hónap">‹</button>
     <select id="monthSel" aria-label="Hónap"></select>
-    <select id="yearSel" aria-label="Év"></select>
+    <input id="yearInput" type="number" min="1" max="10000" step="1" inputmode="numeric" aria-label="Év">
+    <button class="btn" id="jumpBtn" type="button">Ugrás</button>
     <button class="btn icon" id="nextBtn" type="button" aria-label="Következő hónap">›</button>
     <span class="hint" id="todayHint"></span>
   </div>
@@ -309,9 +311,14 @@ var LS_EVENTS="nyx-calendar-events-v1", LS_SETTINGS="nyx-calendar-settings-v1", 
 
 function $(id){return document.getElementById(id);}
 function pad(n){return (n<10?"0":"")+n;}
-function keyOf(d){return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());}
-function parseKey(k){var p=k.split("-");return new Date(+p[0],+p[1]-1,+p[2]);}
-function addDays(d,n){var x=new Date(d.getFullYear(),d.getMonth(),d.getDate());x.setDate(x.getDate()+n);return x;}
+function padYear(y){return y<1000?("000"+y).slice(-4):String(y);}
+function keyOf(d){return padYear(d.getFullYear())+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());}
+/* A Date konstruktor a 0-99 éveket 1900-1999-nek veszi, ezért minden
+   dátumot setFullYear-ral építünk: így az 1. és a 10000. év is pontos. */
+function makeDate(y,m,d){var x=new Date(2000,0,1);x.setFullYear(y,m,d);x.setHours(0,0,0,0);return x;}
+function parseKey(k){var p=k.split("-");return makeDate(+p[0],+p[1]-1,+p[2]);}
+function keyNum(k){var p=String(k).split("-");return (+p[0])*10000+(+p[1])*100+(+p[2]);}
+function addDays(d,n){var x=makeDate(d.getFullYear(),d.getMonth(),d.getDate());x.setDate(x.getDate()+n);return x;}
 function todayKey(){return keyOf(new Date());}
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,9);}
@@ -323,28 +330,28 @@ function easterSunday(y){ /* Anonymous Gregorian computus */
       h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,
       l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),
       month=Math.floor((h+l-7*m+114)/31),day=((h+l-7*m+114)%31)+1;
-  return new Date(y,month-1,day);
+  return makeDate(y,month-1,day);
 }
 var holidayCache={};
 function holidaysOf(year){
   if(holidayCache[year])return holidayCache[year];
   var map={};
   function put(d,name){map[keyOf(d)]=name;}
-  put(new Date(year,0,1),"Újév");
-  put(new Date(year,2,15),"Nemzeti ünnep");
+  put(makeDate(year,0,1),"Újév");
+  put(makeDate(year,2,15),"Nemzeti ünnep");
   var easter=easterSunday(year);
   put(addDays(easter,-2),"Nagypéntek");
   put(easter,"Húsvétvasárnap");
   put(addDays(easter,1),"Húsvéthétfő");
-  put(new Date(year,4,1),"A munka ünnepe");
+  put(makeDate(year,4,1),"A munka ünnepe");
   put(addDays(easter,49),"Pünkösdvasárnap");
   put(addDays(easter,50),"Pünkösdhétfő");
-  put(new Date(year,7,20),"Államalapítás ünnepe");
-  put(new Date(year,9,23),"Nemzeti ünnep");
-  put(new Date(year,10,1),"Mindenszentek");
-  put(new Date(year,11,24),"Szenteste");
-  put(new Date(year,11,25),"Karácsony");
-  put(new Date(year,11,26),"Karácsony");
+  put(makeDate(year,7,20),"Államalapítás ünnepe");
+  put(makeDate(year,9,23),"Nemzeti ünnep");
+  put(makeDate(year,10,1),"Mindenszentek");
+  put(makeDate(year,11,24),"Szenteste");
+  put(makeDate(year,11,25),"Karácsony");
+  put(makeDate(year,11,26),"Karácsony");
   holidayCache[year]=map;
   return map;
 }
@@ -364,7 +371,7 @@ var stateRev=0,stateUpdatedAt=0,stateKnown=false;
 var restoring=true,restoreDone=false,asyncPending=false;
 var pendingUpserts={},pendingDeletes={},pendingSettings=false,pendingNotified=false;
 
-function validEvent(e){return !!(e&&e.id&&e.title&&/^\d{4}-\d{2}-\d{2}$/.test(e.date||""));}
+function validEvent(e){return !!(e&&e.id&&e.title&&/^\d{4,5}-\d{2}-\d{2}$/.test(e.date||""));}
 function cleanState(s){
   if(!s||typeof s!=="object"||!Array.isArray(s.events))return null;
   return{rev:+s.rev||0,updatedAt:+s.updatedAt||0,
@@ -544,6 +551,7 @@ document.addEventListener("visibilitychange",function(){
 });
 window.addEventListener("pagehide",rewriteAll);
 
+var MIN_YEAR=1, MAX_YEAR=10000;
 var now=new Date();
 var viewYear=now.getFullYear(), viewMonth=now.getMonth();
 var selectedKey=todayKey();
@@ -552,12 +560,14 @@ var editingId=null;
 /* ---------- Ismétlődés ---------- */
 function occursOn(ev,date){
   var start=parseKey(ev.date), dk=keyOf(date);
-  if(dk<ev.date)return false;
-  if(ev.repeatEnd&&dk>ev.repeatEnd)return false;
+  /* Számszerű összehasonlítás: szövegként a "10000-..." kisebb lenne,
+     mint a "9999-...", ezért az évhatáron elromlana. */
+  if(keyNum(dk)<keyNum(ev.date))return false;
+  if(ev.repeatEnd&&keyNum(dk)>keyNum(ev.repeatEnd))return false;
   var r=ev.repeat||"none";
-  if(r==="none")return dk===ev.date;
+  if(r==="none")return keyNum(dk)===keyNum(ev.date);
   if(r==="weekly"){
-    var diff=Math.round((new Date(date.getFullYear(),date.getMonth(),date.getDate())-start)/86400000);
+    var diff=Math.round((makeDate(date.getFullYear(),date.getMonth(),date.getDate())-start)/86400000);
     return diff%7===0;
   }
   if(r==="monthly")return date.getDate()===start.getDate();
@@ -587,43 +597,39 @@ function applyTheme(){
 applyTheme();
 
 /* ---------- Nézet ---------- */
-var monthSel=$("monthSel"),yearSel=$("yearSel");
+var monthSel=$("monthSel"),yearInput=$("yearInput");
 MONTHS.forEach(function(m,i){
   var o=document.createElement("option");o.value=i;o.textContent=m;monthSel.appendChild(o);
 });
-function fillYears(center){
-  yearSel.innerHTML="";
-  for(var y=center-15;y<=center+15;y++){
-    var o=document.createElement("option");o.value=y;o.textContent=y;yearSel.appendChild(o);
-  }
-  yearSel.value=viewYear;
-}
-fillYears(viewYear);
+yearInput.value=viewYear;
 $("weekdays").innerHTML=DAYS_SHORT.map(function(d,i){
   return '<span class="'+(i>=5?"we":"")+'" title="'+DAYS[i]+'">'+d+"</span>";
 }).join("");
 
 function isoWeek(d){
-  var x=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()));
+  var x=new Date(Date.UTC(2000,0,1));
+  x.setUTCFullYear(d.getFullYear(),d.getMonth(),d.getDate());
+  x.setUTCHours(0,0,0,0);
   var day=x.getUTCDay()||7;
   x.setUTCDate(x.getUTCDate()+4-day);
-  var y0=new Date(Date.UTC(x.getUTCFullYear(),0,1));
+  var y0=new Date(Date.UTC(2000,0,1));
+  y0.setUTCFullYear(x.getUTCFullYear(),0,1);
+  y0.setUTCHours(0,0,0,0);
   return Math.ceil((((x-y0)/86400000)+1)/7);
 }
 
 function render(){
   $("monthTitle").innerHTML='<span class="yr">'+viewYear+'.</span> '+esc(MONTHS[viewMonth]);
   monthSel.value=viewMonth;
-  if(!yearSel.querySelector('option[value="'+viewYear+'"]'))fillYears(viewYear);
-  yearSel.value=viewYear;
+  if(document.activeElement!==yearInput)yearInput.value=viewYear;
   var t=new Date();
   $("todayHint").textContent="Ma: "+t.getFullYear()+". "+MONTHS[t.getMonth()]+" "+t.getDate()+".";
 
-  var first=new Date(viewYear,viewMonth,1);
+  var first=makeDate(viewYear,viewMonth,1);
   var startOffset=(first.getDay()+6)%7; /* hétfő = 0 */
   var gridStart=addDays(first,-startOffset);
   var tk=todayKey(), html="";
-  var daysInMonth=new Date(viewYear,viewMonth+1,0).getDate();
+  var daysInMonth=makeDate(viewYear,viewMonth+1,0).getDate();
   var cellCount=Math.ceil((startOffset+daysInMonth)/7)*7;
   for(var i=0;i<cellCount;i++){
     var d=addDays(gridStart,i), k=keyOf(d);
@@ -665,7 +671,7 @@ function renderSide(){
   $("evEmpty").style.display=evs.length?"none":"block";
 
   /* Közelgő: következő 60 nap */
-  var up=[], base=new Date(); base=new Date(base.getFullYear(),base.getMonth(),base.getDate());
+  var up=[], base=new Date(); base=makeDate(base.getFullYear(),base.getMonth(),base.getDate());
   for(var i=0;i<60&&up.length<6;i++){
     var day=addDays(base,i);
     eventsOn(day).forEach(function(ev){ if(up.length<6)up.push({ev:ev,date:day}); });
@@ -685,8 +691,21 @@ function setStatus(msg){$("status").textContent=msg||"";}
 
 /* ---------- Navigáció ---------- */
 function moveMonth(delta){
-  var d=new Date(viewYear,viewMonth+delta,1);
-  viewYear=d.getFullYear();viewMonth=d.getMonth();render();
+  var total=viewYear*12+viewMonth+delta;
+  var min=MIN_YEAR*12, max=MAX_YEAR*12+11;
+  if(total<min)total=min;
+  if(total>max)total=max;
+  viewYear=Math.floor(total/12);viewMonth=total%12;render();
+}
+function jumpToYearMonth(){
+  var y=parseInt(yearInput.value,10);
+  if(!isFinite(y)){yearInput.value=viewYear;return;}
+  if(y<MIN_YEAR)y=MIN_YEAR;
+  if(y>MAX_YEAR)y=MAX_YEAR;
+  viewYear=y;viewMonth=+monthSel.value;
+  yearInput.value=viewYear;
+  selectedKey=keyOf(makeDate(viewYear,viewMonth,1));
+  render();
 }
 $("prevBtn").addEventListener("click",function(){moveMonth(-1);});
 $("nextBtn").addEventListener("click",function(){moveMonth(1);});
@@ -694,16 +713,25 @@ $("todayBtn").addEventListener("click",function(){
   var t=new Date();viewYear=t.getFullYear();viewMonth=t.getMonth();selectedKey=todayKey();render();
 });
 monthSel.addEventListener("change",function(){viewMonth=+monthSel.value;render();});
-yearSel.addEventListener("change",function(){viewYear=+yearSel.value;render();});
+$("jumpBtn").addEventListener("click",jumpToYearMonth);
+yearInput.addEventListener("change",jumpToYearMonth);
+yearInput.addEventListener("keydown",function(e){
+  if(e.key==="Enter"){e.preventDefault();jumpToYearMonth();yearInput.blur();}
+});
 $("grid").addEventListener("click",function(e){
   var btn=e.target.closest(".day"); if(!btn)return;
+  var d=parseKey(btn.getAttribute("data-key"));
+  /* A szélső hónapok átnyúló napjai (0. év decembere, 10001. január)
+     nem vihetik ki a nézetet az 1-10000 tartományból. */
+  if(d.getFullYear()<MIN_YEAR||d.getFullYear()>MAX_YEAR)return;
   selectedKey=btn.getAttribute("data-key");
-  var d=parseKey(selectedKey);
   if(d.getMonth()!==viewMonth||d.getFullYear()!==viewYear){viewMonth=d.getMonth();viewYear=d.getFullYear();}
   render();
 });
 document.addEventListener("keydown",function(e){
   if($("overlay").classList.contains("open"))return;
+  var t=e.target;
+  if(t&&(t.tagName==="INPUT"||t.tagName==="SELECT"||t.tagName==="TEXTAREA"))return;
   if(e.key==="ArrowLeft")moveMonth(-1);
   if(e.key==="ArrowRight")moveMonth(1);
 });
@@ -887,12 +915,12 @@ $("importFile").addEventListener("change",function(){
     if(!Array.isArray(list))throw new Error("bad");
     var added=0,updated=0;
     list.forEach(function(ev){
-      if(!ev||!ev.title||!/^\d{4}-\d{2}-\d{2}$/.test(ev.date||""))return;
+      if(!ev||!ev.title||!/^\d{4,5}-\d{2}-\d{2}$/.test(ev.date||""))return;
       var clean={
         id:ev.id||uid(),title:String(ev.title).slice(0,120),date:ev.date,
         allDay:!!ev.allDay,start:ev.start||"",end:ev.end||"",
         repeat:["weekly","monthly","yearly"].indexOf(ev.repeat)>=0?ev.repeat:"none",
-        repeatEnd:/^\d{4}-\d{2}-\d{2}$/.test(ev.repeatEnd||"")?ev.repeatEnd:"",
+        repeatEnd:/^\d{4,5}-\d{2}-\d{2}$/.test(ev.repeatEnd||"")?ev.repeatEnd:"",
         reminder:ev.reminder==null?"":String(ev.reminder),
         color:COLORS.indexOf(ev.color)>=0?ev.color:COLORS[0],
         note:String(ev.note||"").slice(0,1000)
