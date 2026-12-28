@@ -29187,6 +29187,29 @@ readerEl.addEventListener('scroll', function () {
   }
 }, { passive: true });
 
+/* Egérrel (PC) a kattintás szövegkijelölést indít, és az első
+   kattintást a böngésző a kijelölésre használja: a szótárkártya
+   csak a második kattintásra ugrott a szóra. Ezért egérnél és
+   tollnál a felengedéskor (pointerup) keresünk, ha nem volt húzás;
+   húzásnál marad a szövegkijelölés, és a kattintás nem keres.
+   Érintésnél marad az eddigi koppintás (click). */
+var mouseDownAt = null;
+var suppressDictClickUntil = 0;
+contentEl.addEventListener('pointerdown', function (event) {
+  if (event.pointerType === 'touch' || event.button !== 0) return;
+  mouseDownAt = { x: event.clientX, y: event.clientY, target: event.target };
+});
+document.addEventListener('pointerup', function (event) {
+  if (!mouseDownAt || event.pointerType === 'touch') return;
+  var down = mouseDownAt;
+  mouseDownAt = null;
+  if (!settings.dict) return;
+  var moved = Math.hypot(event.clientX - down.x, event.clientY - down.y);
+  suppressDictClickUntil = Date.now() + 400;
+  if (moved > 6) return; // húzás: kijelölés marad, nincs keresés
+  if (down.target.closest && down.target.closest('a[data-chapter]')) return;
+  dictTap({ clientX: down.x, clientY: down.y, detail: 1 });
+});
 contentEl.addEventListener('click', function (event) {
   var link = event.target.closest ? event.target.closest('a[data-chapter]') : null;
   if (link) {
@@ -29194,6 +29217,7 @@ contentEl.addEventListener('click', function (event) {
     renderChapter(Number(link.getAttribute('data-chapter')), { fragment: link.getAttribute('data-fragment') || '' });
     return;
   }
+  if (Date.now() < suppressDictClickUntil) return;
   if (settings.dict) dictTap(event);
 });
 
@@ -30305,6 +30329,9 @@ async function dictTap(event) {
   var sel = window.getSelection ? window.getSelection() : null;
   if (sel && !sel.isCollapsed && sel.toString().trim().length > 0 &&
       event.detail === 0) return;
+  if (sel && !sel.isCollapsed) {
+    try { sel.removeAllRanges(); } catch (e) { /* kijelölés maradhat */ }
+  }
   var hit = wordAtPoint(event.clientX, event.clientY);
   if (!hit) { closeDict(); return; }
   clearDictMark();
