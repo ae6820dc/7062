@@ -1,5 +1,8 @@
 const cacheName = "naptar-d477aecb70ec3ea0-v2";
-const files = ["./sample1.html", "./sample1.webmanifest", "../../../reader/icons/icon-192.png", "../../../reader/icons/icon-512.png"];
+const files = ["../../../reader/icons/icon-192.png", "../../../reader/icons/icon-512.png"];
+for (let i = 1; i <= 24; i++) {
+  files.push(`./sample${i}.html`, `./sample${i}.webmanifest`);
+}
 
 self.addEventListener("install", event => {
   event.waitUntil((async () => {

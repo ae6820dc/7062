@@ -1,0 +1,996 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#1d4ed8">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Naptár">
+<link rel="manifest" href="./sample10.webmanifest">
+<link rel="apple-touch-icon" href="../../../reader/icons/icon-192.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect x='6' y='10' width='88' height='84' rx='14' fill='%231d4ed8'/%3E%3Crect x='6' y='10' width='88' height='24' rx='14' fill='%231e40af'/%3E%3Crect x='20' y='48' width='16' height='16' rx='4' fill='white'/%3E%3Crect x='42' y='48' width='16' height='16' rx='4' fill='white' opacity='.65'/%3E%3Crect x='64' y='48' width='16' height='16' rx='4' fill='white' opacity='.65'/%3E%3C/svg%3E">
+<title>Naptár</title>
+<style>
+:root{
+  --bg:#f4f6fb; --card:#ffffff; --ink:#141a26; --muted:#667085; --line:#e3e8f2;
+  --accent:#1d4ed8; --accent-ink:#ffffff; --accent-soft:#e8effe; --today:#1d4ed8;
+  --weekend:#b42318; --holiday:#b42318; --danger:#b42318; --danger-soft:#fdecea;
+  --shadow:0 10px 30px rgba(20,35,80,.08); --radius:18px;
+}
+:root[data-theme="dark"]{
+  --bg:#0c111d; --card:#161e2e; --ink:#eef2fa; --muted:#9aa7bd; --line:#26314a;
+  --accent:#5b8cff; --accent-ink:#0a1224; --accent-soft:#1d2c4d; --today:#5b8cff;
+  --weekend:#ff8a7a; --holiday:#ff8a7a; --danger:#ff8a7a; --danger-soft:#3a1f22;
+  --shadow:0 10px 30px rgba(0,0,0,.35);
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#0c111d; --card:#161e2e; --ink:#eef2fa; --muted:#9aa7bd; --line:#26314a;
+    --accent:#5b8cff; --accent-ink:#0a1224; --accent-soft:#1d2c4d; --today:#5b8cff;
+    --weekend:#ff8a7a; --holiday:#ff8a7a; --danger:#ff8a7a; --danger-soft:#3a1f22;
+    --shadow:0 10px 30px rgba(0,0,0,.35);
+  }
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0; background:var(--bg); color:var(--ink);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--accent-soft);outline-offset:1px}
+.wrap{max-width:1080px;margin:0 auto;padding:18px 16px 10px}
+
+/* Lehúzós frissítés */
+#ptr{position:fixed;top:0;left:50%;transform:translate(-50%,-60px);z-index:60;background:var(--card);color:var(--ink);
+  border:1px solid var(--line);border-radius:999px;padding:8px 16px;font-size:14px;font-weight:600;box-shadow:var(--shadow);
+  transition:transform .18s ease;pointer-events:none;white-space:nowrap}
+#ptr.show{transform:translate(-50%,12px)}
+
+.topbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.topbar h1{font-size:clamp(26px,5vw,36px);margin:0;letter-spacing:-.02em}
+.topbar h1 .yr{color:var(--muted);font-weight:600}
+.spacer{flex:1}
+.btn{min-height:40px;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:8px 14px;font-weight:600;font-size:15px}
+.btn:active{transform:scale(.98)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.icon{width:42px;padding:8px 0;text-align:center;font-size:18px;line-height:1}
+.btn.danger{color:var(--danger);border-color:var(--danger-soft);background:var(--danger-soft)}
+.btn[hidden]{display:none}
+
+.navrow{display:flex;align-items:center;gap:8px;margin:14px 0 12px;flex-wrap:wrap}
+.navrow select,.navrow input{min-height:40px;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:8px 10px;font-weight:600}
+.navrow input{width:96px;text-align:center;font-size:16px}
+.navrow .hint{color:var(--muted);font-size:13px;margin-left:auto}
+
+.layout{display:grid;grid-template-columns:1fr;gap:14px;align-items:start}
+@media(min-width:860px){.layout{grid-template-columns:minmax(0,1.7fr) minmax(280px,1fr)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow)}
+.calcard{padding:12px}
+.weekdays{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-bottom:6px}
+.weekdays span{text-align:center;font-size:12px;font-weight:700;letter-spacing:.04em;color:var(--muted);padding:4px 0;text-transform:uppercase}
+.weekdays span.we{color:var(--weekend)}
+.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;touch-action:pan-y}
+.day{position:relative;border:1px solid transparent;background:transparent;border-radius:14px;min-height:64px;
+  padding:6px 4px 4px;display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center}
+@media(min-width:860px){.day{min-height:92px;padding:8px 6px 6px}}
+.day:hover{background:var(--accent-soft)}
+.day .num{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:16px}
+.day.other{opacity:.38}
+.day.weekend .num{color:var(--weekend)}
+.day.holiday .num{color:var(--holiday)}
+.day.today .num{background:var(--today);color:#fff}
+.day.selected{border-color:var(--accent);background:var(--accent-soft)}
+.day .hol{font-size:10px;line-height:1.15;color:var(--holiday);font-weight:600;max-width:100%;
+  overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+@media(max-width:560px){.day .hol{display:none}.day{min-height:56px}}
+.dots{display:flex;gap:3px;justify-content:center;min-height:7px;margin-top:auto}
+.dot{width:7px;height:7px;border-radius:50%}
+.dot.more{background:var(--muted);width:auto;height:auto;font-size:10px;line-height:1;color:var(--muted);font-weight:700}
+
+.side{padding:16px}
+.side h2{margin:0;font-size:19px}
+.side .sub{color:var(--muted);font-size:13px;margin-top:3px}
+.holchip{display:inline-block;margin-top:10px;background:var(--danger-soft);color:var(--holiday);
+  font-weight:700;font-size:13px;border-radius:999px;padding:5px 11px}
+.evlist{list-style:none;margin:14px 0 0;padding:0;display:flex;flex-direction:column;gap:8px}
+.ev{display:flex;gap:10px;align-items:flex-start;width:100%;text-align:left;border:1px solid var(--line);
+  background:var(--card);border-radius:14px;padding:11px 12px;min-height:48px}
+.ev .bar{width:5px;align-self:stretch;border-radius:99px;flex:none}
+.ev .t{font-weight:700;font-size:15px;overflow-wrap:anywhere}
+.ev .m{color:var(--muted);font-size:13px;margin-top:2px;overflow-wrap:anywhere}
+.empty{color:var(--muted);font-size:14px;margin:16px 0 4px}
+.addbtn{width:100%;margin-top:14px;min-height:46px;font-size:16px}
+.upcoming{margin-top:20px;border-top:1px solid var(--line);padding-top:14px}
+.upcoming h3{margin:0 0 4px;font-size:14px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.status{font-size:13px;color:var(--muted);margin-top:10px;min-height:18px}
+footer{text-align:center;color:var(--muted);font-size:12px;padding:18px 0 8px}
+
+/* Menü */
+.menuwrap{position:relative}
+.menu{position:absolute;right:0;top:calc(100% + 6px);z-index:40;background:var(--card);border:1px solid var(--line);
+  border-radius:16px;box-shadow:var(--shadow);padding:6px;min-width:240px;display:none}
+.menu.open{display:block}
+.menu button{display:flex;width:100%;align-items:center;justify-content:space-between;gap:14px;border:0;background:none;
+  padding:11px 12px;border-radius:10px;font-size:15px;font-weight:600;text-align:left;min-height:44px}
+.menu button:hover{background:var(--accent-soft)}
+.menu button .val{color:var(--muted);font-weight:500;font-size:13px}
+
+/* Ablak */
+.overlay{position:fixed;inset:0;background:rgba(8,12,24,.45);z-index:50;display:none;align-items:flex-end;justify-content:center}
+.overlay.open{display:flex}
+@media(min-width:640px){.overlay{align-items:center;padding:20px}}
+.sheet{background:var(--card);color:var(--ink);width:100%;max-width:520px;max-height:92dvh;overflow:auto;
+  border-radius:22px 22px 0 0;padding:20px 20px calc(20px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+@media(min-width:640px){.sheet{border-radius:22px}}
+.sheet h2{margin:0 0 14px;font-size:20px}
+.field{margin-bottom:13px}
+.field label{display:block;font-size:13px;font-weight:700;color:var(--muted);margin-bottom:6px}
+.field input[type=text],.field input[type=date],.field input[type=time],.field select,.field textarea{
+  width:100%;min-height:44px;border:1px solid var(--line);background:var(--bg);border-radius:12px;padding:10px 12px;font-size:16px}
+.field textarea{min-height:74px;resize:vertical}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.switchrow{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;font-weight:600}
+.switch{position:relative;width:52px;height:32px;flex:none}
+.switch input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.switch .tr{position:absolute;inset:0;background:var(--line);border-radius:99px;transition:.15s;pointer-events:none}
+.switch .tr::after{content:"";position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.25);transition:.15s}
+.switch input:checked + .tr{background:var(--accent)}
+.switch input:checked + .tr::after{transform:translateX(20px)}
+.colors{display:flex;gap:10px}
+.colors label{margin:0}
+.colors input{position:absolute;opacity:0}
+.colors .sw{display:block;width:36px;height:36px;border-radius:50%;cursor:pointer;border:3px solid transparent}
+.colors input:checked + .sw{border-color:var(--ink)}
+.sheetbtns{display:flex;gap:10px;margin-top:18px}
+.sheetbtns .btn{flex:1;min-height:48px;font-size:16px}
+.confirmbox{background:var(--danger-soft);border-radius:14px;padding:14px;margin-top:14px;display:none}
+.confirmbox.open{display:block}
+.confirmbox p{margin:0 0 12px;font-weight:600}
+.confirmbox .sheetbtns{margin-top:0}
+.iossteps{margin:0;padding-left:20px;line-height:1.7;font-size:15px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="ptr">↓ Frissítés</div>
+<main class="wrap">
+  <div class="topbar">
+    <h1 id="monthTitle">Naptár</h1>
+    <div class="spacer"></div>
+    <button class="btn" id="todayBtn" type="button">Ma</button>
+    <button class="btn primary" id="installBtn" type="button" hidden>Telepítés</button>
+    <div class="menuwrap">
+      <button class="btn icon" id="menuBtn" type="button" aria-label="Menü" aria-haspopup="true">⋯</button>
+      <div class="menu" id="menu" role="menu">
+        <button type="button" id="menuInstall">Telepítés <span class="val" id="menuInstallVal"></span></button>
+        <button type="button" id="menuNotify">Értesítések <span class="val" id="notifyVal"></span></button>
+        <button type="button" id="menuTheme">Téma <span class="val" id="themeVal"></span></button>
+        <button type="button" id="menuExport">Export (JSON)</button>
+        <button type="button" id="menuImport">Import (JSON)</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="navrow">
+    <button class="btn icon" id="prevBtn" type="button" aria-label="Előző hónap">‹</button>
+    <select id="monthSel" aria-label="Hónap"></select>
+    <input id="yearInput" type="number" min="1" max="10000" step="1" inputmode="numeric" aria-label="Év">
+    <button class="btn" id="jumpBtn" type="button">Ugrás</button>
+    <button class="btn icon" id="nextBtn" type="button" aria-label="Következő hónap">›</button>
+    <span class="hint" id="todayHint"></span>
+  </div>
+
+  <div class="layout">
+    <section class="card calcard" aria-label="Hónapnézet">
+      <div class="weekdays" id="weekdays"></div>
+      <div class="grid" id="grid"></div>
+    </section>
+
+    <aside class="card side" aria-label="Kiválasztott nap">
+      <h2 id="selTitle"></h2>
+      <div class="sub" id="selSub"></div>
+      <div id="selHoliday"></div>
+      <ul class="evlist" id="evList"></ul>
+      <p class="empty" id="evEmpty">Nincs esemény ezen a napon.</p>
+      <button class="btn primary addbtn" id="addBtn" type="button">+ Új esemény</button>
+      <div class="upcoming" id="upcomingBox">
+        <h3>Közelgő</h3>
+        <ul class="evlist" id="upList"></ul>
+        <p class="empty" id="upEmpty">Nincs közelgő esemény.</p>
+      </div>
+      <div class="status" id="status" role="status"></div>
+    </aside>
+  </div>
+
+  <footer>Program ID : 14600e59b3faf75a</footer>
+</main>
+
+<input type="file" id="importFile" accept="application/json,.json" hidden>
+
+<div class="overlay" id="overlay">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+    <h2 id="sheetTitle">Új esemény</h2>
+    <form id="evForm">
+      <div class="field">
+        <label for="fTitle">Cím</label>
+        <input type="text" id="fTitle" maxlength="120" autocomplete="off" required placeholder="Pl. Orvos">
+      </div>
+      <div class="field">
+        <label for="fDate">Dátum</label>
+        <input type="date" id="fDate" required>
+      </div>
+      <div class="field switchrow">
+        <span>Egész napos</span>
+        <span class="switch"><input type="checkbox" id="fAllDay"><span class="tr"></span></span>
+      </div>
+      <div class="row2" id="timeRow">
+        <div class="field"><label for="fStart">Kezdés</label><input type="time" id="fStart" value="09:00"></div>
+        <div class="field"><label for="fEnd">Vége</label><input type="time" id="fEnd" value="10:00"></div>
+      </div>
+      <div class="row2">
+        <div class="field">
+          <label for="fRepeat">Ismétlődés</label>
+          <select id="fRepeat">
+            <option value="none">Nincs</option>
+            <option value="weekly">Hetente</option>
+            <option value="monthly">Havonta</option>
+            <option value="yearly">Évente</option>
+          </select>
+        </div>
+        <div class="field" id="repeatEndField" hidden>
+          <label for="fRepeatEnd">Ismétlés vége</label>
+          <input type="date" id="fRepeatEnd">
+        </div>
+      </div>
+      <div class="field">
+        <label for="fReminder">Emlékeztető</label>
+        <select id="fReminder">
+          <option value="">Nincs</option>
+          <option value="0">Eseménykor</option>
+          <option value="10">10 perccel előtte</option>
+          <option value="30">30 perccel előtte</option>
+          <option value="60">1 órával előtte</option>
+          <option value="1440">1 nappal előtte</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Szín</label>
+        <div class="colors" id="fColors"></div>
+      </div>
+      <div class="field">
+        <label for="fNote">Jegyzet</label>
+        <textarea id="fNote" maxlength="1000" placeholder="Nem kötelező"></textarea>
+      </div>
+      <div class="sheetbtns">
+        <button class="btn" type="button" id="cancelBtn">Mégse</button>
+        <button class="btn primary" type="submit" id="saveBtn">Mentés</button>
+      </div>
+      <div class="sheetbtns" id="deleteRow" hidden>
+        <button class="btn danger" type="button" id="deleteBtn">Esemény törlése</button>
+      </div>
+      <div class="confirmbox" id="confirmBox">
+        <p>Biztos törlöd ezt az eseményt?</p>
+        <div class="sheetbtns">
+          <button class="btn" type="button" id="confirmNo">Nem</button>
+          <button class="btn danger" type="button" id="confirmYes">Igen, törlés</button>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="overlay" id="iosOverlay">
+  <div class="sheet" role="dialog" aria-modal="true">
+    <h2>Telepítés</h2>
+    <ol class="iossteps">
+      <li>Koppints a <strong>Megosztás</strong> gombra.</li>
+      <li>Válaszd a <strong>Főképernyőhöz adás</strong> lehetőséget.</li>
+      <li>Koppints a <strong>Hozzáadás</strong> gombra.</li>
+    </ol>
+    <div class="sheetbtns">
+      <button class="btn primary" type="button" id="iosClose">Rendben</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+"use strict";
+var MONTHS=["január","február","március","április","május","június","július","augusztus","szeptember","október","november","december"];
+var DAYS=["hétfő","kedd","szerda","csütörtök","péntek","szombat","vasárnap"];
+var DAYS_SHORT=["H","K","Sze","Cs","P","Szo","V"];
+var COLORS=["#1d4ed8","#12805c","#e86a10","#c92a2a","#7048c9"];
+var LS_EVENTS="nyx-calendar-5e297950f2f6e887-events-v1", LS_SETTINGS="nyx-calendar-5e297950f2f6e887-settings-v1", LS_NOTIFIED="nyx-calendar-5e297950f2f6e887-notified-v1";
+
+function $(id){return document.getElementById(id);}
+function pad(n){return (n<10?"0":"")+n;}
+function padYear(y){return y<1000?("000"+y).slice(-4):String(y);}
+function keyOf(d){return padYear(d.getFullYear())+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());}
+/* A Date konstruktor a 0-99 éveket 1900-1999-nek veszi, ezért minden
+   dátumot setFullYear-ral építünk: így az 1. és a 10000. év is pontos. */
+function makeDate(y,m,d){var x=new Date(2000,0,1);x.setFullYear(y,m,d);x.setHours(0,0,0,0);return x;}
+function parseKey(k){var p=k.split("-");return makeDate(+p[0],+p[1]-1,+p[2]);}
+function keyNum(k){var p=String(k).split("-");return (+p[0])*10000+(+p[1])*100+(+p[2]);}
+function addDays(d,n){var x=makeDate(d.getFullYear(),d.getMonth(),d.getDate());x.setDate(x.getDate()+n);return x;}
+function todayKey(){return keyOf(new Date());}
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,9);}
+
+/* ---------- Ünnepek ---------- */
+function easterSunday(y){ /* Anonymous Gregorian computus */
+  var a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,
+      f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),
+      h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,
+      l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),
+      month=Math.floor((h+l-7*m+114)/31),day=((h+l-7*m+114)%31)+1;
+  return makeDate(y,month-1,day);
+}
+var holidayCache={};
+function holidaysOf(year){
+  if(holidayCache[year])return holidayCache[year];
+  var map={};
+  function put(d,name){map[keyOf(d)]=name;}
+  put(makeDate(year,0,1),"Újév");
+  put(makeDate(year,2,15),"Nemzeti ünnep");
+  var easter=easterSunday(year);
+  put(addDays(easter,-2),"Nagypéntek");
+  put(easter,"Húsvétvasárnap");
+  put(addDays(easter,1),"Húsvéthétfő");
+  put(makeDate(year,4,1),"A munka ünnepe");
+  put(addDays(easter,49),"Pünkösdvasárnap");
+  put(addDays(easter,50),"Pünkösdhétfő");
+  put(makeDate(year,7,20),"Államalapítás ünnepe");
+  put(makeDate(year,9,23),"Nemzeti ünnep");
+  put(makeDate(year,10,1),"Mindenszentek");
+  put(makeDate(year,11,24),"Szenteste");
+  put(makeDate(year,11,25),"Karácsony");
+  put(makeDate(year,11,26),"Karácsony");
+  holidayCache[year]=map;
+  return map;
+}
+function holidayName(d){return holidaysOf(d.getFullYear())[keyOf(d)]||"";}
+
+/* ---------- Adatok: mentés három helyre ----------
+   localStorage (azonnali) + IndexedDB + Cache Storage.
+   Minden változáskor azonnal mentünk mindhárom helyre; betöltéskor
+   a legfrissebb állapot (updatedAt/rev alapján) áll vissza bármelyikből.
+   Az üres kezdőállapot sosem kerül mentésre, így nem írhatja felül
+   a korábban mentett eseményeket. */
+var LS_STATE="5e297950f2f6e887";
+var IDB_NAME="nyx-calendar-5e297950f2f6e887-db",IDB_STORE="kv",IDB_KEY="state";
+var CACHE_NAME="nyx-calendar-5e297950f2f6e887-data-v1";
+var events=[],settings={theme:"auto"},notified={};
+var stateRev=0,stateUpdatedAt=0,stateKnown=false;
+var restoring=true,restoreDone=false,asyncPending=false;
+var pendingUpserts={},pendingDeletes={},pendingSettings=false,pendingNotified=false;
+
+function validEvent(e){return !!(e&&e.id&&e.title&&/^\d{4,5}-\d{2}-\d{2}$/.test(e.date||""));}
+function cleanState(s){
+  if(!s||typeof s!=="object"||!Array.isArray(s.events))return null;
+  return{rev:+s.rev||0,updatedAt:+s.updatedAt||0,
+    events:s.events.filter(validEvent),
+    settings:(s.settings&&typeof s.settings==="object")?s.settings:{theme:"auto"},
+    notified:(s.notified&&typeof s.notified==="object"&&!Array.isArray(s.notified))?s.notified:{}};
+}
+function applyState(s){
+  events=s.events;settings=s.settings;notified=s.notified;
+  stateRev=s.rev;stateUpdatedAt=s.updatedAt;stateKnown=true;
+}
+function currentEnvelope(){
+  return{app:"nyx-calendar",version:2,rev:stateRev,updatedAt:stateUpdatedAt,
+    events:events,settings:settings,notified:notified};
+}
+/* localStorage: undefined = olvashatatlan/hibás (nem üres!), null = nincs mentve */
+function lsGet(k){
+  try{var v=localStorage.getItem(k);return v==null?null:JSON.parse(v);}
+  catch(e){return undefined;}
+}
+function lsSet(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}
+function lsWrite(env){
+  lsSet(LS_STATE,env);lsSet(LS_EVENTS,env.events);
+  lsSet(LS_SETTINGS,env.settings);lsSet(LS_NOTIFIED,env.notified);
+}
+
+/* Kezdő állapot localStorage-ból (új formátum, vagy a régi kulcsok) */
+var initialState=(function(){
+  var env=cleanState(lsGet(LS_STATE));
+  if(env)return env;
+  var ev=lsGet(LS_EVENTS),se=lsGet(LS_SETTINGS),no=lsGet(LS_NOTIFIED);
+  if(Array.isArray(ev)||(se&&typeof se==="object")||(no&&typeof no==="object"))
+    return cleanState({rev:0,updatedAt:0,events:Array.isArray(ev)?ev:[],settings:se,notified:no});
+  return null;
+})();
+if(initialState)applyState(initialState);
+
+/* IndexedDB */
+var idbPromise=null;
+function idbOpen(){
+  if(!idbPromise){
+    idbPromise=new Promise(function(resolve,reject){
+      if(!window.indexedDB){reject(new Error("no-idb"));return;}
+      var req=indexedDB.open(IDB_NAME,1);
+      req.onupgradeneeded=function(){req.result.createObjectStore(IDB_STORE);};
+      req.onsuccess=function(){resolve(req.result);};
+      req.onerror=function(){reject(req.error||new Error("idb"));};
+      req.onblocked=function(){reject(new Error("idb-blocked"));};
+    });
+    idbPromise.catch(function(){idbPromise=null;});
+  }
+  return idbPromise;
+}
+function idbGet(){
+  return idbOpen().then(function(db){
+    return new Promise(function(resolve,reject){
+      var req=db.transaction(IDB_STORE,"readonly").objectStore(IDB_STORE).get(IDB_KEY);
+      req.onsuccess=function(){resolve(req.result==null?null:req.result);};
+      req.onerror=function(){reject(req.error);};
+    });
+  });
+}
+function idbPut(env){
+  return idbOpen().then(function(db){
+    return new Promise(function(resolve,reject){
+      var tx=db.transaction(IDB_STORE,"readwrite");
+      tx.objectStore(IDB_STORE).put(JSON.stringify(env),IDB_KEY);
+      tx.oncomplete=function(){resolve(true);};
+      tx.onerror=function(){reject(tx.error);};
+      tx.onabort=function(){reject(tx.error);};
+    });
+  }).catch(function(){return false;});
+}
+
+/* Cache Storage */
+function cacheUrl(){
+  try{return new URL("./__nyx-calendar-5e297950f2f6e887-state__.json",location.href).href;}
+  catch(e){return null;}
+}
+function cacheGet(){
+  var url=cacheUrl();
+  if(!window.caches||!url)return Promise.reject(new Error("no-cache"));
+  return caches.open(CACHE_NAME)
+    .then(function(c){return c.match(url);})
+    .then(function(r){return r?r.json():null;});
+}
+function cachePut(env){
+  var url=cacheUrl();
+  if(!window.caches||!url)return Promise.resolve(false);
+  return caches.open(CACHE_NAME)
+    .then(function(c){return c.put(url,new Response(JSON.stringify(env),{headers:{"Content-Type":"application/json"}}));})
+    .then(function(){return true;})
+    .catch(function(){return false;});
+}
+
+function writeAll(env,only){
+  if(!only||only.ls)lsWrite(env);
+  var jobs=[];
+  if(!only||only.idb)jobs.push(idbPut(env));
+  if(!only||only.cache)jobs.push(cachePut(env));
+  if(jobs.length){
+    asyncPending=true;
+    Promise.all(jobs).then(function(){asyncPending=false;});
+  }
+}
+/* Minden változáskor azonnal hívjuk. Visszaállítás közben az IndexedDB- és
+   Cache-írás vár, nehogy felülírja a még be nem olvasott mentést; a közben
+   történt módosítást a visszaállítás végén egyesítjük a mentett állapottal. */
+function persist(change){
+  change=change||{};
+  if(restoring){
+    if(change.upsert)pendingUpserts[change.upsert]=true;
+    if(change.upsertAll)events.forEach(function(e){pendingUpserts[e.id]=true;});
+    if(change.remove){pendingDeletes[change.remove]=true;delete pendingUpserts[change.remove];}
+    if(change.settings)pendingSettings=true;
+    if(change.notified)pendingNotified=true;
+  }
+  stateRev+=1;stateUpdatedAt=Date.now();stateKnown=true;
+  writeAll(currentEnvelope(),restoring?{ls:true,idb:false,cache:false}:null);
+}
+
+/* Visszaállítás IndexedDB-ből és Cache-ből: a legfrissebb nyer. */
+function readStore(p){
+  var timed=Promise.race([p,new Promise(function(resolve,reject){
+    setTimeout(function(){reject(new Error("timeout"));},2500);
+  })]);
+  return timed.then(function(v){
+    if(typeof v==="string"){try{v=JSON.parse(v);}catch(e){v=null;}}
+    return{ok:true,state:cleanState(v)};
+  },function(){return{ok:false,state:null};});
+}
+function isNewer(a,b){
+  if(!b)return true;
+  if(a.updatedAt!==b.updatedAt)return a.updatedAt>b.updatedAt;
+  return a.rev>b.rev;
+}
+var restorePromise=Promise.all([readStore(idbGet()),readStore(cacheGet())]).then(function(res){
+  var idbRes=res[0],cacheRes=res[1];
+  var best=initialState;
+  [idbRes.state,cacheRes.state].forEach(function(s){
+    if(s&&isNewer(s,best))best=s;
+  });
+  restoring=false;restoreDone=true;
+  if(best&&best!==initialState){
+    /* Frissebb mentés érkezett a másik két hely valamelyikéről:
+       visszaállítjuk, a közben történt módosításokat megtartva. */
+    var pendingEvents=events.filter(function(e){return pendingUpserts[e.id];});
+    var keepSettings=pendingSettings?settings:null;
+    var keepNotified=pendingNotified?notified:null;
+    applyState(best);
+    pendingEvents.forEach(function(pe){
+      var i=events.findIndex(function(x){return x.id===pe.id;});
+      if(i>=0)events[i]=pe;else events.push(pe);
+    });
+    Object.keys(pendingDeletes).forEach(function(id){
+      events=events.filter(function(x){return x.id!==id;});
+    });
+    if(keepSettings)settings=keepSettings;
+    if(keepNotified)Object.keys(keepNotified).forEach(function(k){notified[k]=keepNotified[k];});
+    stateRev+=1;stateUpdatedAt=Date.now();
+    writeAll(currentEnvelope(),{ls:true,idb:idbRes.ok,cache:cacheRes.ok});
+    applyTheme();render();checkReminders();
+    if(events.length)setStatus("Mentett adatok visszaállítva ("+events.length+" esemény).");
+  }else if(stateKnown){
+    /* A localStorage a legfrissebb: pótoljuk a másik két helyre is, de csak
+       ahonnan sikeresen olvastunk, ne írjunk felül ismeretlen állapotot. */
+    writeAll(currentEnvelope(),{ls:true,idb:idbRes.ok,cache:cacheRes.ok});
+  }
+  pendingUpserts={};pendingDeletes={};pendingSettings=false;pendingNotified=false;
+});
+/* Ha egy aszinkron mentés félbemaradt, kilépéskor újra kiírjuk. */
+function rewriteAll(){
+  if(restoreDone&&stateKnown&&asyncPending)writeAll(currentEnvelope());
+}
+document.addEventListener("visibilitychange",function(){
+  if(document.visibilityState==="hidden")rewriteAll();
+});
+window.addEventListener("pagehide",rewriteAll);
+
+var MIN_YEAR=1, MAX_YEAR=10000;
+var now=new Date();
+var viewYear=now.getFullYear(), viewMonth=now.getMonth();
+var selectedKey=todayKey();
+var editingId=null;
+
+/* ---------- Ismétlődés ---------- */
+function occursOn(ev,date){
+  var start=parseKey(ev.date), dk=keyOf(date);
+  /* Számszerű összehasonlítás: szövegként a "10000-..." kisebb lenne,
+     mint a "9999-...", ezért az évhatáron elromlana. */
+  if(keyNum(dk)<keyNum(ev.date))return false;
+  if(ev.repeatEnd&&keyNum(dk)>keyNum(ev.repeatEnd))return false;
+  var r=ev.repeat||"none";
+  if(r==="none")return keyNum(dk)===keyNum(ev.date);
+  if(r==="weekly"){
+    var diff=Math.round((makeDate(date.getFullYear(),date.getMonth(),date.getDate())-start)/86400000);
+    return diff%7===0;
+  }
+  if(r==="monthly")return date.getDate()===start.getDate();
+  if(r==="yearly")return date.getDate()===start.getDate()&&date.getMonth()===start.getMonth();
+  return false;
+}
+function eventsOn(date){
+  return events.filter(function(ev){return occursOn(ev,date);}).sort(function(a,b){
+    if(a.allDay!==b.allDay)return a.allDay?-1:1;
+    return String(a.start||"").localeCompare(String(b.start||""))||a.title.localeCompare(b.title,"hu");
+  });
+}
+function repeatLabel(ev){
+  return {weekly:"hetente",monthly:"havonta",yearly:"évente"}[ev.repeat]||"";
+}
+function timeLabel(ev){
+  if(ev.allDay)return "Egész nap";
+  return ev.start+(ev.end&&ev.end!==ev.start?"–"+ev.end:"");
+}
+
+/* ---------- Téma ---------- */
+function applyTheme(){
+  if(settings.theme==="light"||settings.theme==="dark")document.documentElement.setAttribute("data-theme",settings.theme);
+  else document.documentElement.removeAttribute("data-theme");
+  $("themeVal").textContent={auto:"Automatikus",light:"Világos",dark:"Sötét"}[settings.theme]||"Automatikus";
+}
+applyTheme();
+
+/* ---------- Nézet ---------- */
+var monthSel=$("monthSel"),yearInput=$("yearInput");
+MONTHS.forEach(function(m,i){
+  var o=document.createElement("option");o.value=i;o.textContent=m;monthSel.appendChild(o);
+});
+yearInput.value=viewYear;
+$("weekdays").innerHTML=DAYS_SHORT.map(function(d,i){
+  return '<span class="'+(i>=5?"we":"")+'" title="'+DAYS[i]+'">'+d+"</span>";
+}).join("");
+
+function isoWeek(d){
+  var x=new Date(Date.UTC(2000,0,1));
+  x.setUTCFullYear(d.getFullYear(),d.getMonth(),d.getDate());
+  x.setUTCHours(0,0,0,0);
+  var day=x.getUTCDay()||7;
+  x.setUTCDate(x.getUTCDate()+4-day);
+  var y0=new Date(Date.UTC(2000,0,1));
+  y0.setUTCFullYear(x.getUTCFullYear(),0,1);
+  y0.setUTCHours(0,0,0,0);
+  return Math.ceil((((x-y0)/86400000)+1)/7);
+}
+
+function render(){
+  $("monthTitle").innerHTML='<span class="yr">'+viewYear+'.</span> '+esc(MONTHS[viewMonth]);
+  monthSel.value=viewMonth;
+  if(document.activeElement!==yearInput)yearInput.value=viewYear;
+  var t=new Date();
+  $("todayHint").textContent="Ma: "+t.getFullYear()+". "+MONTHS[t.getMonth()]+" "+t.getDate()+".";
+
+  var first=makeDate(viewYear,viewMonth,1);
+  var startOffset=(first.getDay()+6)%7; /* hétfő = 0 */
+  var gridStart=addDays(first,-startOffset);
+  var tk=todayKey(), html="";
+  var daysInMonth=makeDate(viewYear,viewMonth+1,0).getDate();
+  var cellCount=Math.ceil((startOffset+daysInMonth)/7)*7;
+  for(var i=0;i<cellCount;i++){
+    var d=addDays(gridStart,i), k=keyOf(d);
+    var hol=holidayName(d), evs=eventsOn(d);
+    var cls="day"+(d.getMonth()!==viewMonth?" other":"")+((d.getDay()===0||d.getDay()===6)?" weekend":"")
+      +(hol?" holiday":"")+(k===tk?" today":"")+(k===selectedKey?" selected":"");
+    var dots=evs.slice(0,3).map(function(ev){
+      return '<span class="dot" style="background:'+esc(ev.color||COLORS[0])+'"></span>';
+    }).join("");
+    if(evs.length>3)dots+='<span class="dot more">+'+(evs.length-3)+"</span>";
+    html+='<button type="button" class="'+cls+'" data-key="'+k+'" aria-label="'
+      +d.getFullYear()+". "+MONTHS[d.getMonth()]+" "+d.getDate()+"."+(hol?", "+esc(hol):"")+(evs.length?", "+evs.length+" esemény":"")+'">'
+      +'<span class="num">'+d.getDate()+"</span>"
+      +(hol?'<span class="hol">'+esc(hol)+"</span>":"")
+      +'<span class="dots">'+dots+"</span></button>";
+  }
+  $("grid").innerHTML=html;
+  renderSide();
+}
+
+function evItemHtml(ev,dateKey){
+  var meta=timeLabel(ev);
+  var rl=repeatLabel(ev); if(rl)meta+=" · "+rl;
+  if(ev.note)meta+=" · "+ev.note;
+  return '<li><button type="button" class="ev" data-id="'+esc(ev.id)+'" data-date="'+esc(dateKey||ev.date)+'">'
+    +'<span class="bar" style="background:'+esc(ev.color||COLORS[0])+'"></span>'
+    +'<span><span class="t">'+esc(ev.title)+'</span><div class="m">'+esc(meta)+"</div></span></button></li>";
+}
+
+function renderSide(){
+  var d=parseKey(selectedKey);
+  var dow=(d.getDay()+6)%7;
+  $("selTitle").textContent=MONTHS[d.getMonth()]+" "+d.getDate()+".";
+  $("selSub").textContent=d.getFullYear()+" · "+DAYS[dow]+" · "+isoWeek(d)+". hét"+(selectedKey===todayKey()?" · ma":"");
+  var hol=holidayName(d);
+  $("selHoliday").innerHTML=hol?'<span class="holchip">'+esc(hol)+"</span>":"";
+  var evs=eventsOn(d);
+  $("evList").innerHTML=evs.map(function(ev){return evItemHtml(ev,selectedKey);}).join("");
+  $("evEmpty").style.display=evs.length?"none":"block";
+
+  /* Közelgő: következő 60 nap */
+  var up=[], base=new Date(); base=makeDate(base.getFullYear(),base.getMonth(),base.getDate());
+  for(var i=0;i<60&&up.length<6;i++){
+    var day=addDays(base,i);
+    eventsOn(day).forEach(function(ev){ if(up.length<6)up.push({ev:ev,date:day}); });
+  }
+  $("upList").innerHTML=up.map(function(u){
+    var k=keyOf(u.date);
+    var label=(k===todayKey()?"Ma":MONTHS[u.date.getMonth()]+" "+u.date.getDate()+".")+" · "+timeLabel(u.ev);
+    var rl=repeatLabel(u.ev); if(rl)label+=" · "+rl;
+    return '<li><button type="button" class="ev" data-id="'+esc(u.ev.id)+'" data-date="'+k+'">'
+      +'<span class="bar" style="background:'+esc(u.ev.color||COLORS[0])+'"></span>'
+      +'<span><span class="t">'+esc(u.ev.title)+'</span><div class="m">'+esc(label)+"</div></span></button></li>";
+  }).join("");
+  $("upEmpty").style.display=up.length?"none":"block";
+}
+
+function setStatus(msg){$("status").textContent=msg||"";}
+
+/* ---------- Navigáció ---------- */
+function moveMonth(delta){
+  var total=viewYear*12+viewMonth+delta;
+  var min=MIN_YEAR*12, max=MAX_YEAR*12+11;
+  if(total<min)total=min;
+  if(total>max)total=max;
+  viewYear=Math.floor(total/12);viewMonth=total%12;render();
+}
+function jumpToYearMonth(){
+  var y=parseInt(yearInput.value,10);
+  if(!isFinite(y)){yearInput.value=viewYear;return;}
+  if(y<MIN_YEAR)y=MIN_YEAR;
+  if(y>MAX_YEAR)y=MAX_YEAR;
+  viewYear=y;viewMonth=+monthSel.value;
+  yearInput.value=viewYear;
+  selectedKey=keyOf(makeDate(viewYear,viewMonth,1));
+  render();
+}
+$("prevBtn").addEventListener("click",function(){moveMonth(-1);});
+$("nextBtn").addEventListener("click",function(){moveMonth(1);});
+$("todayBtn").addEventListener("click",function(){
+  var t=new Date();viewYear=t.getFullYear();viewMonth=t.getMonth();selectedKey=todayKey();render();
+});
+monthSel.addEventListener("change",function(){viewMonth=+monthSel.value;render();});
+$("jumpBtn").addEventListener("click",jumpToYearMonth);
+yearInput.addEventListener("change",jumpToYearMonth);
+yearInput.addEventListener("keydown",function(e){
+  if(e.key==="Enter"){e.preventDefault();jumpToYearMonth();yearInput.blur();}
+});
+$("grid").addEventListener("click",function(e){
+  var btn=e.target.closest(".day"); if(!btn)return;
+  var d=parseKey(btn.getAttribute("data-key"));
+  /* A szélső hónapok átnyúló napjai (0. év decembere, 10001. január)
+     nem vihetik ki a nézetet az 1-10000 tartományból. */
+  if(d.getFullYear()<MIN_YEAR||d.getFullYear()>MAX_YEAR)return;
+  selectedKey=btn.getAttribute("data-key");
+  if(d.getMonth()!==viewMonth||d.getFullYear()!==viewYear){viewMonth=d.getMonth();viewYear=d.getFullYear();}
+  render();
+});
+document.addEventListener("keydown",function(e){
+  if($("overlay").classList.contains("open"))return;
+  var t=e.target;
+  if(t&&(t.tagName==="INPUT"||t.tagName==="SELECT"||t.tagName==="TEXTAREA"))return;
+  if(e.key==="ArrowLeft")moveMonth(-1);
+  if(e.key==="ArrowRight")moveMonth(1);
+});
+/* Lapozás húzással a naptáron */
+var swipeX=null,swipeY=null;
+$("grid").addEventListener("touchstart",function(e){
+  swipeX=e.touches[0].clientX;swipeY=e.touches[0].clientY;
+},{passive:true});
+$("grid").addEventListener("touchend",function(e){
+  if(swipeX===null)return;
+  var dx=e.changedTouches[0].clientX-swipeX, dy=e.changedTouches[0].clientY-swipeY;
+  swipeX=null;
+  if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.6)moveMonth(dx<0?1:-1);
+},{passive:true});
+
+/* ---------- Esemény ablak ---------- */
+var colorBox=$("fColors");
+colorBox.innerHTML=COLORS.map(function(c,i){
+  return '<label><input type="radio" name="fColor" value="'+c+'"'+(i===0?" checked":"")+'><span class="sw" style="background:'+c+'"></span></label>';
+}).join("");
+
+function syncFormVisibility(){
+  $("timeRow").style.display=$("fAllDay").checked?"none":"grid";
+  $("repeatEndField").hidden=$("fRepeat").value==="none";
+}
+$("fAllDay").addEventListener("change",syncFormVisibility);
+$("fRepeat").addEventListener("change",syncFormVisibility);
+
+function openForm(ev){
+  editingId=ev?ev.id:null;
+  $("sheetTitle").textContent=ev?"Esemény szerkesztése":"Új esemény";
+  $("fTitle").value=ev?ev.title:"";
+  $("fDate").value=ev?ev.date:selectedKey;
+  $("fAllDay").checked=ev?!!ev.allDay:false;
+  $("fStart").value=ev&&ev.start?ev.start:"09:00";
+  $("fEnd").value=ev&&ev.end?ev.end:"10:00";
+  $("fRepeat").value=ev?(ev.repeat||"none"):"none";
+  $("fRepeatEnd").value=ev?(ev.repeatEnd||""):"";
+  $("fReminder").value=ev&&ev.reminder!=null&&ev.reminder!==""?String(ev.reminder):"";
+  $("fNote").value=ev?(ev.note||""):"";
+  var col=ev?(ev.color||COLORS[0]):COLORS[0];
+  colorBox.querySelectorAll('input[name="fColor"]').forEach(function(r){r.checked=r.value===col;});
+  $("deleteRow").hidden=!ev;
+  $("confirmBox").classList.remove("open");
+  syncFormVisibility();
+  $("overlay").classList.add("open");
+  setTimeout(function(){$("fTitle").focus();},60);
+}
+function closeForm(){$("overlay").classList.remove("open");editingId=null;}
+$("addBtn").addEventListener("click",function(){openForm(null);});
+$("cancelBtn").addEventListener("click",closeForm);
+$("overlay").addEventListener("click",function(e){if(e.target===$("overlay"))closeForm();});
+document.addEventListener("click",function(e){
+  var btn=e.target.closest(".ev"); if(!btn)return;
+  var ev=events.find(function(x){return x.id===btn.getAttribute("data-id");});
+  if(ev)openForm(ev);
+});
+
+$("evForm").addEventListener("submit",function(e){
+  e.preventDefault();
+  var title=$("fTitle").value.trim();
+  if(!title||!$("fDate").value)return;
+  var color=(colorBox.querySelector('input[name="fColor"]:checked')||{}).value||COLORS[0];
+  var data={
+    id:editingId||uid(), title:title, date:$("fDate").value,
+    allDay:$("fAllDay").checked,
+    start:$("fAllDay").checked?"":$("fStart").value,
+    end:$("fAllDay").checked?"":$("fEnd").value,
+    repeat:$("fRepeat").value,
+    repeatEnd:$("fRepeat").value==="none"?"":$("fRepeatEnd").value,
+    reminder:$("fReminder").value, color:color, note:$("fNote").value.trim()
+  };
+  if(editingId){
+    var i=events.findIndex(function(x){return x.id===editingId;});
+    if(i>=0)events[i]=data; else events.push(data);
+    setStatus("Esemény módosítva.");
+  }else{
+    events.push(data);
+    setStatus("Esemény mentve.");
+  }
+  persist({upsert:data.id});
+  selectedKey=data.date;
+  var d=parseKey(data.date); viewYear=d.getFullYear(); viewMonth=d.getMonth();
+  closeForm(); render(); checkReminders();
+});
+
+$("deleteBtn").addEventListener("click",function(){$("confirmBox").classList.add("open");});
+$("confirmNo").addEventListener("click",function(){$("confirmBox").classList.remove("open");});
+$("confirmYes").addEventListener("click",function(){
+  var delId=editingId;
+  events=events.filter(function(x){return x.id!==delId;});
+  persist({remove:delId});
+  closeForm(); render(); setStatus("Esemény törölve.");
+});
+
+/* ---------- Menü ---------- */
+var menu=$("menu");
+$("menuBtn").addEventListener("click",function(e){e.stopPropagation();menu.classList.toggle("open");});
+document.addEventListener("click",function(e){if(!menu.contains(e.target))menu.classList.remove("open");});
+$("menuTheme").addEventListener("click",function(){
+  settings.theme=settings.theme==="auto"?"light":settings.theme==="light"?"dark":"auto";
+  persist({settings:true});applyTheme();
+});
+
+/* ---------- Értesítések ---------- */
+function notifyState(){
+  if(!("Notification" in window))return "Nem támogatott";
+  return {granted:"Be",denied:"Tiltva",default:"Ki"}[Notification.permission]||"Ki";
+}
+function refreshNotifyLabel(){$("notifyVal").textContent=notifyState();}
+refreshNotifyLabel();
+$("menuNotify").addEventListener("click",function(){
+  if(!("Notification" in window)){setStatus("Az értesítés itt nem támogatott.");return;}
+  if(Notification.permission==="granted"){setStatus("Értesítések bekapcsolva.");checkReminders();return;}
+  if(Notification.permission==="denied"){setStatus("Értesítés tiltva a böngészőben.");return;}
+  Notification.requestPermission().then(function(p){
+    refreshNotifyLabel();
+    setStatus(p==="granted"?"Értesítések bekapcsolva.":"Értesítés nem engedélyezve.");
+    checkReminders();
+  }).catch(function(){});
+});
+function showNotification(title,body){
+  try{
+    if(navigator.serviceWorker&&navigator.serviceWorker.ready){
+      navigator.serviceWorker.ready.then(function(reg){
+        if(reg&&reg.showNotification)reg.showNotification(title,{body:body,icon:"../../../reader/icons/icon-192.png"});
+        else new Notification(title,{body:body});
+      }).catch(function(){try{new Notification(title,{body:body});}catch(e){}});
+    }else new Notification(title,{body:body});
+  }catch(e){}
+}
+function checkReminders(){
+  if(!("Notification" in window)||Notification.permission!=="granted")return;
+  var nowMs=Date.now(), changed=false;
+  for(var i=0;i<3;i++){
+    var day=addDays(new Date(),i);
+    eventsOn(day).forEach(function(ev){
+      if(ev.reminder===""||ev.reminder==null)return;
+      var t=ev.allDay?"09:00":(ev.start||"09:00");
+      var when=parseKey(keyOf(day));
+      when.setHours(+t.slice(0,2),+t.slice(3,5),0,0);
+      var fireAt=when.getTime()-(+ev.reminder)*60000;
+      var nkey=ev.id+"@"+keyOf(day);
+      if(nowMs>=fireAt&&nowMs<when.getTime()+3600000&&!notified[nkey]){
+        notified[nkey]=nowMs;changed=true;
+        showNotification(ev.title,(ev.allDay?"Egész nap":ev.start)+" · "+MONTHS[day.getMonth()]+" "+day.getDate()+"."+(ev.note?" · "+ev.note:""));
+      }
+    });
+  }
+  /* régi jelzések takarítása */
+  Object.keys(notified).forEach(function(k){
+    if(nowMs-notified[k]>7*86400000){delete notified[k];changed=true;}
+  });
+  if(changed)persist({notified:true});
+}
+setInterval(checkReminders,30000);
+checkReminders();
+
+/* ---------- Export / Import ---------- */
+$("menuExport").addEventListener("click",function(){
+  menu.classList.remove("open");
+  var blob=new Blob([JSON.stringify({app:"nyx-calendar",version:1,exportedAt:new Date().toISOString(),events:events},null,2)],{type:"application/json"});
+  var a=document.createElement("a");
+  var d=new Date();
+  a.href=URL.createObjectURL(blob);
+  a.download="naptar-"+d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())+".json";
+  document.body.appendChild(a);a.click();a.remove();
+  setTimeout(function(){URL.revokeObjectURL(a.href);},2000);
+  setStatus("Export kész: "+events.length+" esemény.");
+});
+$("menuImport").addEventListener("click",function(){
+  menu.classList.remove("open");
+  $("importFile").click();
+});
+$("importFile").addEventListener("change",function(){
+  var file=this.files&&this.files[0]; this.value="";
+  if(!file)return;
+  file.text().then(function(text){
+    var data=JSON.parse(text);
+    var list=Array.isArray(data)?data:data.events;
+    if(!Array.isArray(list))throw new Error("bad");
+    var added=0,updated=0;
+    list.forEach(function(ev){
+      if(!ev||!ev.title||!/^\d{4,5}-\d{2}-\d{2}$/.test(ev.date||""))return;
+      var clean={
+        id:ev.id||uid(),title:String(ev.title).slice(0,120),date:ev.date,
+        allDay:!!ev.allDay,start:ev.start||"",end:ev.end||"",
+        repeat:["weekly","monthly","yearly"].indexOf(ev.repeat)>=0?ev.repeat:"none",
+        repeatEnd:/^\d{4,5}-\d{2}-\d{2}$/.test(ev.repeatEnd||"")?ev.repeatEnd:"",
+        reminder:ev.reminder==null?"":String(ev.reminder),
+        color:COLORS.indexOf(ev.color)>=0?ev.color:COLORS[0],
+        note:String(ev.note||"").slice(0,1000)
+      };
+      var i=events.findIndex(function(x){return x.id===clean.id;});
+      if(i>=0){events[i]=clean;updated++;}else{events.push(clean);added++;}
+    });
+    persist({upsertAll:true});render();
+    setStatus("Import kész: "+added+" új, "+updated+" frissített esemény.");
+  }).catch(function(){setStatus("Import sikertelen: hibás fájl.");});
+});
+
+/* ---------- Telepítés ---------- */
+var deferredPrompt=null;
+var standalone=window.matchMedia("(display-mode: standalone)").matches||window.navigator.standalone===true;
+var isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent);
+function refreshInstall(){
+  var show=!standalone&&(!!deferredPrompt||isIOS);
+  $("installBtn").hidden=!show;
+  $("menuInstallVal").textContent=standalone?"Telepítve":(show?"":"Böngészőből");
+}
+window.addEventListener("beforeinstallprompt",function(e){
+  e.preventDefault();deferredPrompt=e;refreshInstall();
+});
+window.addEventListener("appinstalled",function(){standalone=true;deferredPrompt=null;refreshInstall();});
+function doInstall(){
+  menu.classList.remove("open");
+  if(deferredPrompt){
+    deferredPrompt.prompt();
+    deferredPrompt.userChoice.then(function(){deferredPrompt=null;refreshInstall();}).catch(function(){});
+  }else if(isIOS){
+    $("iosOverlay").classList.add("open");
+  }else{
+    setStatus("Telepítés: böngésző menü → Telepítés / Főképernyőhöz adás.");
+  }
+}
+$("installBtn").addEventListener("click",doInstall);
+$("menuInstall").addEventListener("click",doInstall);
+$("iosClose").addEventListener("click",function(){$("iosOverlay").classList.remove("open");});
+$("iosOverlay").addEventListener("click",function(e){if(e.target===$("iosOverlay"))$("iosOverlay").classList.remove("open");});
+refreshInstall();
+
+/* ---------- Lehúzós frissítés ---------- */
+var ptr=$("ptr"),ptrStartY=null,ptrDist=0;
+document.addEventListener("touchstart",function(e){
+  if(window.scrollY<=0&&!$("overlay").classList.contains("open")){ptrStartY=e.touches[0].clientY;ptrDist=0;}
+  else ptrStartY=null;
+},{passive:true});
+document.addEventListener("touchmove",function(e){
+  if(ptrStartY===null)return;
+  ptrDist=e.touches[0].clientY-ptrStartY;
+  if(ptrDist>24&&window.scrollY<=0){
+    ptr.textContent=ptrDist>90?"↓ Engedd el":"↓ Frissítés";
+    ptr.classList.add("show");
+  }else ptr.classList.remove("show");
+},{passive:true});
+document.addEventListener("touchend",function(){
+  if(ptrStartY!==null&&ptrDist>90){ptr.textContent="Frissítés…";location.reload();}
+  ptr.classList.remove("show");ptrStartY=null;ptrDist=0;
+},{passive:true});
+
+/* ---------- Service worker (offline) ---------- */
+if("serviceWorker" in navigator){
+  window.addEventListener("load",function(){
+    navigator.serviceWorker.register("./sw.js").catch(function(){});
+  });
+}
+
+render();
+})();
+</script>
+</body>
+</html>

@@ -363,7 +363,7 @@ function holidayName(d){return holidaysOf(d.getFullYear())[keyOf(d)]||"";}
    a legfrissebb állapot (updatedAt/rev alapján) áll vissza bármelyikből.
    Az üres kezdőállapot sosem kerül mentésre, így nem írhatja felül
    a korábban mentett eseményeket. */
-var LS_STATE="nyx-calendar-state-v2";
+var LS_STATE="c001e711565c6f00";
 var IDB_NAME="nyx-calendar-db",IDB_STORE="kv",IDB_KEY="state";
 var CACHE_NAME="nyx-calendar-data-v1";
 var events=[],settings={theme:"auto"},notified={};
@@ -400,7 +400,7 @@ function lsWrite(env){
 
 /* Kezdő állapot localStorage-ból (új formátum, vagy a régi kulcsok) */
 var initialState=(function(){
-  var env=cleanState(lsGet(LS_STATE));
+  var env=cleanState(lsGet(LS_STATE))||cleanState(lsGet("nyx-calendar-state-v2"));
   if(env)return env;
   var ev=lsGet(LS_EVENTS),se=lsGet(LS_SETTINGS),no=lsGet(LS_NOTIFIED);
   if(Array.isArray(ev)||(se&&typeof se==="object")||(no&&typeof no==="object"))
