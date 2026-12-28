@@ -1,5 +1,5 @@
-const cacheName = "olvaso-szotar-reader3-3d0f160efc1b3421";
-const files = ["./sample1.html", "./sample1.webmanifest", "../../icons/icon-192.png", "../../icons/icon-512.png"];
+const cacheName = "olvaso-szotar-reader3-24minta-v1";
+const files = ["../../icons/icon-192.png", "../../icons/icon-512.png"];
 
 self.addEventListener("install", event => {
   event.waitUntil((async () => {
