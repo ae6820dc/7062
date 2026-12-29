@@ -52,14 +52,15 @@
 </header>
 <main id="main">
   <section class="card">
-    <a class="open" id="openMain" href="https://hu.xhamsterlive.com/">Megnyitás</a>
+    <a class="open" id="openMain" rel="noreferrer" target="_top" href="https://hu.xhamsterlive.com/">Megnyitás</a>
+    <p class="last"><a id="openAlt" style="color:inherit" rel="noreferrer" target="_top" href="https://xhamsterlive.com/">Nemzetközi oldal</a></p>
     <p class="last" id="lastOpened"></p>
   </section>
   <section class="card">
     <label for="favUrl">Kedvenc oldal</label>
     <input id="favUrl" type="url" inputmode="url" placeholder="https://hu.xhamsterlive.com/…" autocomplete="off">
     <div class="row">
-      <a id="openFav" href="#" aria-disabled="true">Megnyitás</a>
+      <a id="openFav" rel="noreferrer" target="_top" aria-disabled="true">Megnyitás</a>
       <button id="clearFav" type="button">Törlés</button>
     </div>
     <p class="hint" id="favHint">Csak ezen a telefonon mentődik.</p>
@@ -158,28 +159,23 @@
     var fav = validFav(state.fav);
     var link = $("openFav");
     if (fav) { link.href = fav; link.removeAttribute("aria-disabled"); }
-    else { link.href = "#"; link.setAttribute("aria-disabled","true"); }
+    else { link.removeAttribute("href"); link.setAttribute("aria-disabled","true"); }
     if (document.activeElement !== $("favUrl")) $("favUrl").value = state.fav;
   }
 
-  function openLink(e){
-    if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.button) return;
-    var url = this.id === "openFav" ? validFav(state.fav) : this.href;
-    if (!url) { e.preventDefault(); return; }
-    // Start navigation within the tap, before any storage or layout work.
-    try {
-      window.location.assign(url);
-      e.preventDefault();
-    } catch (err) {
-      // Leave the native link active if the WebView rejects assign().
-    }
+  // Let the browser follow the link even when storage is unavailable.
+  function recordTap(e){
+    if (!this.hasAttribute("href") || e.defaultPrevented) return;
     state.last = Date.now();
     try { localStorage.setItem(KEY + ":last", String(state.last)); } catch (err) {}
-    stamp();
-    $("lastOpened").textContent = fmtLast();
+    setTimeout(function(){
+      $("lastOpened").textContent = fmtLast();
+      stamp();
+    }, 0);
   }
-  $("openMain").addEventListener("click", openLink);
-  $("openFav").addEventListener("click", openLink);
+  ["openMain", "openAlt", "openFav"].forEach(function(id){
+    $(id).addEventListener("click", recordTap, { passive:true });
+  });
   $("favUrl").addEventListener("input", function(){
     state.fav = this.value.trim();
     stamp(); render();
