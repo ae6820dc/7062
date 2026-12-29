@@ -1,0 +1,446 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<link rel="manifest" href="./sample1.webmanifest">
+<link rel="apple-touch-icon" href="https://www.google.com/s2/favicons?domain=bet.szerencsejatek.hu&sz=256">
+<link rel="icon" type="image/svg+xml" href="./icon.svg">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Kenó">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#eb4588">
+<title>Kenó</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body { margin:0; font-family: system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--ink); -webkit-tap-highlight-color:transparent; }
+  body[data-theme="light"]{--bg:#e9ebee;--sheet:#fff;--ink:#202124;--muted:#5f6368;--bar:#fff;--border:#dadce0;--hover:#f0f2f5;--accent:#eb4588;--accent-ink:#fff}
+  body[data-theme="sepia"]{--bg:#e3d5b8;--sheet:#f7f0dc;--ink:#3b2f23;--muted:#7a6a55;--bar:#f3ead2;--border:#d8c9a3;--hover:#efe3c6;--accent:#c2185b;--accent-ink:#fff}
+  body[data-theme="dark"]{--bg:#0e1013;--sheet:#17191d;--ink:#e3e6e8;--muted:#9aa0a6;--bar:#17191d;--border:#2c3036;--hover:#22262c;--accent:#f48fb1;--accent-ink:#3d0a1e}
+  button{font:inherit;color:inherit;cursor:pointer}
+  [hidden]{display:none!important}
+  #app{display:flex;flex-direction:column;height:100%;height:100dvh}
+  #topbar{flex:none;display:flex;align-items:center;gap:4px;min-height:56px;padding:calc(4px + env(safe-area-inset-top)) 8px 4px;background:var(--bar);border-bottom:1px solid var(--border);z-index:30}
+  #appTitle{flex:1;font-size:19px;font-weight:700;padding:0 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .icon-btn{flex:none;min-width:42px;height:42px;padding:0 8px;display:grid;place-items:center;border:0;border-radius:10px;background:transparent;font-size:17px;font-weight:600}
+  .icon-btn:hover{background:var(--hover)}
+  #settingsBtn{font-family:Georgia,serif;font-weight:700}
+  #installBtn{font-size:14px;color:var(--accent)}
+  #ptr{flex:none;height:0;overflow:hidden;display:grid;place-items:center;color:var(--muted);font-size:13px;transition:height .15s}
+  #main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+  .wrap{max-width:760px;margin:0 auto;padding:12px 12px 90px}
+  #status{color:var(--muted);font-size:13px;margin:2px 2px 10px;min-height:18px}
+  .card{background:var(--sheet);border:1px solid var(--border);border-radius:14px;padding:16px 18px 18px;margin:0 0 14px}
+  .card h2{font-size:calc(20px * var(--fs,1));margin:0 0 4px}
+  .meta{color:var(--muted);font-size:13px;margin:0 0 12px}
+  .badge{display:inline-block;background:var(--accent);color:var(--accent-ink);border-radius:6px;padding:1px 7px;font-size:12px;font-weight:700;margin-left:6px;vertical-align:2px}
+  .balls{display:grid;grid-template-columns:repeat(10,1fr);gap:8px}
+  .ball{aspect-ratio:1;border-radius:50%;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;font-weight:700;font-size:calc(16px * var(--fs,1))}
+  .card.small .balls{grid-template-columns:repeat(10,1fr);gap:6px}
+  .card.small .ball{font-size:calc(13px * var(--fs,1))}
+  @media (max-width:480px){.balls{grid-template-columns:repeat(5,1fr)}}
+  .btn{display:inline-block;border:1px solid var(--border);background:var(--hover);border-radius:10px;padding:10px 14px;font-weight:600;text-decoration:none;color:inherit;margin:14px 6px 0 0}
+  .btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+  #settings{position:fixed;inset:auto 0 0 0;background:var(--sheet);border-top:1px solid var(--border);border-radius:16px 16px 0 0;padding:16px 18px calc(18px + env(safe-area-inset-bottom));z-index:40;max-width:760px;margin:0 auto;box-shadow:0 -8px 30px rgba(0,0,0,.25)}
+  #settings h3{margin:0 0 12px;font-size:17px}
+  .row{display:flex;align-items:center;gap:8px;margin:0 0 12px;flex-wrap:wrap}
+  .row .lbl{flex:1;min-width:130px}
+  .seg button{border:1px solid var(--border);background:var(--hover);border-radius:9px;padding:8px 12px}
+  .seg button.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+  .note{color:var(--muted);font-size:13px;margin:0}
+  #pid{color:var(--muted);font-size:12px;text-align:center;margin:18px 0 0}
+</style>
+</head>
+<body data-theme="light">
+<div id="app">
+  <header id="topbar">
+    <div id="appTitle">Kenó</div>
+    <button class="icon-btn" id="zoomOut" type="button" aria-label="Kisebb betű">A−</button>
+    <button class="icon-btn" id="zoomIn" type="button" aria-label="Nagyobb betű">A+</button>
+    <button class="icon-btn" id="refreshBtn" type="button" aria-label="Frissítés">⟳</button>
+    <button class="icon-btn" id="installBtn" type="button" hidden>Telepítés</button>
+    <button class="icon-btn" id="settingsBtn" type="button" aria-label="Beállítások">Aa</button>
+  </header>
+  <div id="ptr">Frissítés</div>
+  <main id="main">
+    <div class="wrap">
+      <p id="status"></p>
+      <section id="latest"></section>
+      <section id="previous"></section>
+      <a class="btn primary" href="https://bet.szerencsejatek.hu/mobil/jatekok/keno/sorsolasok" target="_blank" rel="noopener">Megnyitás a Szerencsejáték oldalán</a>
+      <p id="pid">Program ID: 0c434e490fd0dbc9</p>
+    </div>
+  </main>
+</div>
+
+<section id="settings" hidden aria-label="Beállítások">
+  <h3>Beállítások</h3>
+  <div class="row"><span class="lbl">Téma</span>
+    <span class="seg" id="themeSeg">
+      <button type="button" data-theme="light">Világos</button>
+      <button type="button" data-theme="sepia">Szépia</button>
+      <button type="button" data-theme="dark">Sötét</button>
+    </span>
+  </div>
+  <div class="row"><span class="lbl">Betűméret</span>
+    <span class="seg">
+      <button type="button" id="fsDown">A−</button>
+      <button type="button" id="fsVal">100%</button>
+      <button type="button" id="fsUp">A+</button>
+    </span>
+  </div>
+  <div class="row"><span class="lbl">Értesítés új sorsolásról</span>
+    <span class="seg"><button type="button" id="notifyBtn">Ki</button></span>
+  </div>
+  <p class="note" id="notifyNote">Csak megnyitáskor és frissítéskor jelez.</p>
+  <div class="row" style="margin-top:14px">
+    <button class="btn" id="closeSettings" type="button">Bezárás</button>
+  </div>
+</section>
+
+<script>
+"use strict";
+var PAGE = "https://bet.szerencsejatek.hu/mobil/jatekok/keno/sorsolasok";
+var TG = "https://bet-szerencsejatek-hu.translate.goog/mobil/jatekok/keno/sorsolasok?_x_tr_sl=hu&_x_tr_tl=en&_x_tr_hl=en";
+var STATE_KEY = "keno-state-v1";
+var PREV_COUNT = 6;
+var $ = function (id) { return document.getElementById(id); };
+var mainEl = $("main"), statusEl = $("status");
+
+var state = {
+  savedAt: 0,
+  settings: { theme: "light", fs: 1, notify: false },
+  draws: [],        // [{id, label, numbers:[20]}] newest first
+  seenId: "",
+  newId: ""
+};
+var loaded = false;
+
+/* ---------- hármas mentés: localStorage + IndexedDB + Cache ---------- */
+function idbOpen() {
+  return new Promise(function (res, rej) {
+    var r = indexedDB.open("keno", 1);
+    r.onupgradeneeded = function () { r.result.createObjectStore("kv"); };
+    r.onsuccess = function () { res(r.result); };
+    r.onerror = function () { rej(r.error); };
+  });
+}
+function idbGet(key) {
+  return idbOpen().then(function (db) {
+    return new Promise(function (res, rej) {
+      var q = db.transaction("kv").objectStore("kv").get(key);
+      q.onsuccess = function () { res(q.result || null); };
+      q.onerror = function () { rej(q.error); };
+    });
+  });
+}
+function idbPut(key, val) {
+  return idbOpen().then(function (db) {
+    return new Promise(function (res, rej) {
+      var q = db.transaction("kv", "readwrite").objectStore("kv").put(val, key);
+      q.onsuccess = function () { res(); };
+      q.onerror = function () { rej(q.error); };
+    });
+  });
+}
+function saveState() {
+  if (!loaded) return;
+  state.savedAt = Date.now();
+  var json = JSON.stringify(state);
+  try { localStorage.setItem(STATE_KEY, json); } catch (e) {}
+  idbPut(STATE_KEY, json).catch(function () {});
+  if (window.caches) {
+    caches.open("keno-data").then(function (c) {
+      return c.put("/keno-state.json", new Response(json, { headers: { "Content-Type": "application/json" } }));
+    }).catch(function () {});
+  }
+}
+function parseState(json) {
+  try {
+    var s = typeof json === "string" ? JSON.parse(json) : json;
+    if (s && typeof s === "object" && s.settings) return s;
+  } catch (e) {}
+  return null;
+}
+function loadState() {
+  var candidates = [];
+  try { candidates.push(parseState(localStorage.getItem(STATE_KEY))); } catch (e) {}
+  var jobs = [idbGet(STATE_KEY).then(parseState).catch(function () { return null; })];
+  if (window.caches) {
+    jobs.push(caches.open("keno-data").then(function (c) {
+      return c.match("/keno-state.json");
+    }).then(function (r) { return r ? r.text() : null; }).then(parseState).catch(function () { return null; }));
+  }
+  return Promise.all(jobs).then(function (rest) {
+    candidates = candidates.concat(rest).filter(Boolean);
+    candidates.sort(function (a, b) { return (b.savedAt || 0) - (a.savedAt || 0); });
+    if (candidates[0]) {
+      var s = candidates[0];
+      state.settings = Object.assign(state.settings, s.settings || {});
+      state.draws = Array.isArray(s.draws) ? s.draws : [];
+      state.seenId = s.seenId || "";
+      state.newId = s.newId || "";
+      state.savedAt = s.savedAt || 0;
+    }
+    loaded = true;
+  });
+}
+
+/* ---------- beállítások ---------- */
+function applySettings() {
+  document.body.dataset.theme = state.settings.theme || "light";
+  document.documentElement.style.setProperty("--fs", state.settings.fs || 1);
+  $("fsVal").textContent = Math.round((state.settings.fs || 1) * 100) + "%";
+  $("themeSeg").querySelectorAll("button").forEach(function (b) {
+    b.classList.toggle("on", b.dataset.theme === state.settings.theme);
+  });
+  updateNotifyBtn();
+}
+function setFs(fs) {
+  state.settings.fs = Math.min(1.8, Math.max(0.7, Math.round(fs * 10) / 10));
+  applySettings();
+  saveState();
+}
+$("zoomIn").addEventListener("click", function () { setFs(state.settings.fs + 0.1); });
+$("zoomOut").addEventListener("click", function () { setFs(state.settings.fs - 0.1); });
+$("fsUp").addEventListener("click", function () { setFs(state.settings.fs + 0.1); });
+$("fsDown").addEventListener("click", function () { setFs(state.settings.fs - 0.1); });
+$("fsVal").addEventListener("click", function () { setFs(1); });
+$("themeSeg").addEventListener("click", function (e) {
+  var b = e.target.closest("button[data-theme]");
+  if (!b) return;
+  state.settings.theme = b.dataset.theme;
+  applySettings();
+  saveState();
+});
+$("settingsBtn").addEventListener("click", function () { $("settings").hidden = false; });
+$("closeSettings").addEventListener("click", function () { $("settings").hidden = true; });
+
+/* ---------- értesítés ---------- */
+function updateNotifyBtn() {
+  var btn = $("notifyBtn");
+  var on = !!state.settings.notify;
+  btn.textContent = on ? "Be" : "Ki";
+  btn.classList.toggle("on", on);
+  if (!("Notification" in window)) {
+    $("notifyNote").textContent = "Ez a böngésző nem tud értesítést.";
+  } else if (Notification.permission === "denied") {
+    $("notifyNote").textContent = "Az értesítés le van tiltva a böngészőben.";
+  } else {
+    $("notifyNote").textContent = "Csak megnyitáskor és frissítéskor jelez.";
+  }
+}
+$("notifyBtn").addEventListener("click", function () {
+  if (state.settings.notify) {
+    state.settings.notify = false;
+    applySettings();
+    saveState();
+    return;
+  }
+  if (!("Notification" in window)) { updateNotifyBtn(); return; }
+  Notification.requestPermission().then(function (p) {
+    state.settings.notify = p === "granted";
+    applySettings();
+    saveState();
+  }).catch(function () { updateNotifyBtn(); });
+});
+function notifyNew(draw) {
+  if (!state.settings.notify || !("Notification" in window) || Notification.permission !== "granted") return;
+  var opts = {
+    body: draw.label + ": " + draw.numbers.join(", "),
+    icon: "https://www.google.com/s2/favicons?domain=bet.szerencsejatek.hu&sz=256",
+    tag: "keno-uj"
+  };
+  if (navigator.serviceWorker && navigator.serviceWorker.ready) {
+    navigator.serviceWorker.ready.then(function (reg) {
+      if (reg.showNotification) return reg.showNotification("Kenó — új sorsolás", opts);
+      new Notification("Kenó — új sorsolás", opts);
+    }).catch(function () { try { new Notification("Kenó — új sorsolás", opts); } catch (e) {} });
+  } else {
+    try { new Notification("Kenó — új sorsolás", opts); } catch (e) {}
+  }
+}
+
+/* ---------- adat ---------- */
+function setStatus(t) { statusEl.textContent = t || ""; }
+function fetchText(url, ms) {
+  var c = typeof AbortController !== "undefined" ? new AbortController() : null;
+  var t = c ? setTimeout(function () { c.abort(); }, ms) : null;
+  function done() { if (t) clearTimeout(t); }
+  return fetch(url, c ? { signal: c.signal } : undefined).then(function (r) {
+    if (!r.ok) { done(); throw new Error(r.status); }
+    return r.text();
+  }).then(function (v) { done(); return v; }, function (e) { done(); throw e; });
+}
+function parseDraw(html) {
+  var doc = new DOMParser().parseFromString(html, "text/html");
+  var spans = doc.querySelectorAll(".closed-games .number.selected");
+  var numbers = [];
+  spans.forEach(function (s) {
+    var n = parseInt(s.textContent, 10);
+    if (n >= 1 && n <= 80) numbers.push(n);
+  });
+  if (numbers.length !== 20) throw new Error("nincs 20 szám");
+  var cur = doc.querySelector(".date-navigation .interval.current");
+  var label = cur ? cur.textContent.replace(/\s+/g, " ").trim() : "";
+  var prev = doc.querySelector(".date-navigation a.prev-day");
+  var prevHref = prev ? prev.getAttribute("href") || "" : "";
+  var id = label || numbers.join("-");
+  return { id: id, label: label, numbers: numbers, prevHref: prevHref };
+}
+function tgUrl(href) {
+  // prev link may be translate.goog URL or relative ?year=..&week=..&day=..
+  if (!href) return "";
+  if (href.indexOf("translate.goog") >= 0) return href.replace(/&amp;/g, "&");
+  var m = href.match(/\?year=\d+&(?:amp;)?week=\d+&(?:amp;)?day=\d+/);
+  if (m) return TG.replace("/sorsolasok?", "/sorsolasok" + m[0].replace(/&amp;/g, "&") + "&");
+  return "";
+}
+function fetchPage(tg) {
+  var enc = encodeURIComponent(tg);
+  var sources = [
+    function () { return fetchText("https://corsproxy.site/?url=" + enc, 20000); },
+    function () { return fetchText("https://api.allorigins.win/raw?url=" + enc, 15000); },
+    function () { return fetchText("https://corsproxy.site/?url=" + enc, 20000); }
+  ];
+  var i = 0;
+  function next(err) {
+    if (i >= sources.length) throw err || new Error("feed");
+    var src = sources[i++];
+    var run = function () { return src().then(parseDraw).catch(next); };
+    if (i === 1) return run();
+    return new Promise(function (res) { setTimeout(res, 600); }).then(run);
+  }
+  return next();
+}
+function refresh() {
+  setStatus("Frissítés…");
+  return fetchPage(TG).then(function (latest) {
+    var isNew = state.seenId && latest.id !== state.seenId;
+    var draws = [latest];
+    function publish() {
+      state.draws = draws.map(function (d) {
+        return { id: d.id, label: d.label, numbers: d.numbers };
+      });
+      saveState();
+      render();
+    }
+    if (isNew) {
+      state.newId = latest.id;
+      notifyNew(latest);
+    }
+    state.seenId = latest.id;
+    publish();
+    setStatus(isNew ? "Új sorsolás" :
+      "Frissítve: " + new Date().toLocaleTimeString("hu-HU", { hour: "2-digit", minute: "2-digit" }));
+    var chain = Promise.resolve(latest);
+    for (var k = 0; k < PREV_COUNT; k++) {
+      chain = chain.then(function (cur) {
+        var u = tgUrl(cur.prevHref);
+        if (!u) return cur;
+        return fetchPage(u).then(function (d) {
+          if (!draws.some(function (x) { return x.id === d.id; })) {
+            draws.push(d);
+            publish();
+          }
+          return d;
+        }).catch(function () { return cur; });
+      });
+    }
+    return chain;
+  }).catch(function () {
+    if (state.draws.length) {
+      render();
+      setStatus("Nincs net — mentett eredmények.");
+    } else {
+      setStatus("Nem sikerült betölteni az eredményeket.");
+    }
+  });
+}
+
+/* ---------- megjelenítés ---------- */
+function ballsHtml(numbers) {
+  return numbers.map(function (n) {
+    return '<span class="ball">' + n + "</span>";
+  }).join("");
+}
+function render() {
+  var latestEl = $("latest"), prevEl = $("previous");
+  latestEl.innerHTML = "";
+  prevEl.innerHTML = "";
+  state.draws.forEach(function (d, i) {
+    var card = document.createElement("div");
+    card.className = "card" + (i ? " small" : "");
+    var badge = (i === 0 && state.newId && state.newId === d.id)
+      ? '<span class="badge">Új</span>' : "";
+    card.innerHTML =
+      "<h2>" + (i === 0 ? "Legfrissebb sorsolás" : "Korábbi sorsolás") + badge + "</h2>" +
+      '<p class="meta"></p>' +
+      '<div class="balls">' + ballsHtml(d.numbers) + "</div>";
+    card.querySelector(".meta").textContent = d.label;
+    (i === 0 ? latestEl : prevEl).appendChild(card);
+  });
+}
+$("refreshBtn").addEventListener("click", refresh);
+
+/* ---------- lehúzós frissítés ---------- */
+(function () {
+  var startY = null, pulling = false;
+  var ptr = $("ptr");
+  mainEl.addEventListener("touchstart", function (e) {
+    startY = mainEl.scrollTop <= 0 ? e.touches[0].clientY : null;
+    pulling = false;
+  }, { passive: true });
+  mainEl.addEventListener("touchmove", function (e) {
+    if (startY === null) return;
+    var dy = e.touches[0].clientY - startY;
+    if (dy > 10 && mainEl.scrollTop <= 0) {
+      e.preventDefault();
+      pulling = dy > 70;
+      ptr.style.height = Math.min(dy, 90) + "px";
+      ptr.textContent = pulling ? "Engedd el" : "Frissítés";
+    }
+  }, { passive: false });
+  mainEl.addEventListener("touchend", function () {
+    ptr.style.height = "0";
+    if (pulling) refresh();
+    startY = null;
+    pulling = false;
+  }, { passive: true });
+})();
+
+/* ---------- telepítés ---------- */
+var deferredPrompt = null;
+window.addEventListener("beforeinstallprompt", function (e) {
+  e.preventDefault();
+  deferredPrompt = e;
+  $("installBtn").hidden = false;
+});
+$("installBtn").addEventListener("click", function () {
+  if (deferredPrompt) {
+    deferredPrompt.prompt();
+    deferredPrompt = null;
+    $("installBtn").hidden = true;
+  }
+});
+if (/iphone|ipad/i.test(navigator.userAgent) && !window.navigator.standalone) {
+  var ib = $("installBtn");
+  ib.hidden = false;
+  ib.addEventListener("click", function () { setStatus("Megosztás → Főképernyőhöz adás"); });
+}
+if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
+  navigator.serviceWorker.register("./sw.js").catch(function () {});
+}
+
+/* ---------- indulás ---------- */
+loadState().then(function () {
+  applySettings();
+  if (state.draws.length) render();
+  refresh();
+});
+</script>
+</body>
+</html>
