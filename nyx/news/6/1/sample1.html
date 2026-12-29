@@ -5,19 +5,19 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <link rel="manifest" href="./sample1.webmanifest">
-<link rel="apple-touch-icon" href="https://www.google.com/s2/favicons?domain=www.hwsw.hu&sz=256">
+<link rel="apple-touch-icon" href="https://www.google.com/s2/favicons?domain=www.alhadath.net&sz=256">
 <link rel="icon" type="image/svg+xml" href="./icon.svg">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="HWSW Hírek">
+<meta name="apple-mobile-web-app-title" content="Al Hadath Hírek">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="theme-color" content="#0b3d66">
-<title>HWSW Hírek</title>
+<meta name="theme-color" content="#b3001b">
+<title>Al Hadath Hírek</title>
 <style>
   * { box-sizing: border-box; }
   html, body { height: 100%; }
   body { margin:0; font-family: system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--ink); -webkit-tap-highlight-color:transparent; }
-  body[data-theme="light"]{--bg:#e9ebee;--sheet:#fff;--ink:#202124;--muted:#5f6368;--bar:#fff;--border:#dadce0;--hover:#f0f2f5;--accent:#0b3d66;--accent-ink:#fff}
+  body[data-theme="light"]{--bg:#e9ebee;--sheet:#fff;--ink:#202124;--muted:#5f6368;--bar:#fff;--border:#dadce0;--hover:#f0f2f5;--accent:#b3001b;--accent-ink:#fff}
   body[data-theme="sepia"]{--bg:#e3d5b8;--sheet:#f7f0dc;--ink:#3b2f23;--muted:#7a6a55;--bar:#f3ead2;--border:#d8c9a3;--hover:#efe3c6;--accent:#8a5a19;--accent-ink:#fff}
   body[data-theme="dark"]{--bg:#0e1013;--sheet:#17191d;--ink:#e3e6e8;--muted:#9aa0a6;--bar:#17191d;--border:#2c3036;--hover:#22262c;--accent:#90caf9;--accent-ink:#06263f}
   button{font:inherit;color:inherit;cursor:pointer}
@@ -36,13 +36,13 @@
   .card{background:var(--sheet);border:1px solid var(--border);border-radius:14px;overflow:hidden;margin:0 0 14px;cursor:pointer}
   .card img.thumb{display:block;width:100%;aspect-ratio:16/8;object-fit:cover;background:var(--hover)}
   .card-body{padding:12px 14px 14px}
-  .card h2{font-size:calc(19px * var(--fs,1));line-height:1.3;margin:0 0 6px}
+  .card h2{font-size:calc(19px * var(--fs,1));line-height:1.45;margin:0 0 6px;direction:rtl;text-align:right}
   .meta{color:var(--muted);font-size:13px;margin:0}
-  .badge{display:inline-block;background:var(--accent);color:var(--accent-ink);border-radius:6px;padding:1px 7px;font-size:12px;font-weight:700;margin-right:6px;vertical-align:2px}
+  .badge{display:inline-block;background:var(--accent);color:var(--accent-ink);border-radius:6px;padding:1px 7px;font-size:12px;font-weight:700;margin-left:6px;vertical-align:2px;direction:ltr}
   #article{background:var(--sheet);border:1px solid var(--border);border-radius:14px;padding:16px 18px 20px}
-  #article h1{font-size:calc(26px * var(--fs,1));line-height:1.25;margin:0 0 8px}
+  #article h1{font-size:calc(26px * var(--fs,1));line-height:1.4;margin:0 0 8px;direction:rtl;text-align:right}
   #article img.hero{display:block;width:100%;border-radius:10px;margin:10px 0}
-  #artBody{font-size:calc(17px * var(--fs,1));line-height:1.6;overflow-wrap:break-word}
+  #artBody{font-size:calc(17px * var(--fs,1));line-height:1.7;overflow-wrap:break-word;direction:rtl;text-align:right}
   #artBody img{max-width:100%;height:auto;border-radius:8px}
   #artBody a{color:var(--accent)}
   #artBody table{max-width:100%;overflow-x:auto;display:block}
@@ -62,7 +62,7 @@
 <div id="app">
   <header id="topbar">
     <button class="icon-btn" id="backBtn" type="button" aria-label="Vissza" hidden>‹</button>
-    <div id="appTitle">HWSW Hírek</div>
+    <div id="appTitle">Al Hadath Hírek</div>
     <button class="icon-btn" id="zoomOut" type="button" aria-label="Kisebb betű">A−</button>
     <button class="icon-btn" id="zoomIn" type="button" aria-label="Nagyobb betű">A+</button>
     <button class="icon-btn" id="refreshBtn" type="button" aria-label="Frissítés">⟳</button>
@@ -79,9 +79,9 @@
         <p class="meta" id="artMeta"></p>
         <img class="hero" id="artImg" alt="" hidden>
         <div id="artBody"></div>
-        <a class="btn primary" id="artLink" href="https://www.hwsw.hu/" target="_blank" rel="noopener">Megnyitás a HWSW oldalán</a>
+        <a class="btn primary" id="artLink" href="https://www.alhadath.net/" target="_blank" rel="noopener">Megnyitás az Al Hadath oldalán</a>
       </article>
-      <p id="pid">Program ID: 970791ca6cdf1bc5</p>
+      <p id="pid">Program ID: 7e99c82a2afe2887</p>
     </div>
   </main>
 </div>
@@ -113,9 +113,9 @@
 
 <script>
 "use strict";
-var FEED_URL = "https://api.rss2json.com/v1/api.json?rss_url=https%3A%2F%2Fwww.hwsw.hu%2Ffeed&count=30";
-var RSS_URL = "https://www.hwsw.hu/feed";
-var STATE_KEY = "hwsw-hirek-state-v1";
+var FEED_URL = "https://api.rss2json.com/v1/api.json?rss_url=https%3A%2F%2Fnews.google.com%2Frss%2Fsearch%3Fq%3Dsite%253Aalhadath.net%26hl%3Dar%26gl%3DSA%26ceid%3DSA%3Aar&count=30";
+var RSS_URL = "https://news.google.com/rss/search?q=site%3Aalhadath.net&hl=ar&gl=SA&ceid=SA:ar";
+var STATE_KEY = "alhadath-hirek-state-v1";
 var $ = function (id) { return document.getElementById(id); };
 var mainEl = $("main"), listEl = $("list"), statusEl = $("status");
 
@@ -134,7 +134,7 @@ var currentId = null;
 /* ---------- hármas mentés: localStorage + IndexedDB + Cache ---------- */
 function idbOpen() {
   return new Promise(function (res, rej) {
-    var r = indexedDB.open("hwsw-hirek", 1);
+    var r = indexedDB.open("alhadath-hirek", 1);
     r.onupgradeneeded = function () { r.result.createObjectStore("kv"); };
     r.onsuccess = function () { res(r.result); };
     r.onerror = function () { rej(r.error); };
@@ -166,8 +166,8 @@ function saveState() {
   try { localStorage.setItem(STATE_KEY, json); } catch (e) {}
   idbPut(STATE_KEY, json).catch(function () {});
   if (window.caches) {
-    caches.open("hwsw-hirek-data").then(function (c) {
-      return c.put("/hwsw-hirek-state.json", new Response(json, { headers: { "Content-Type": "application/json" } }));
+    caches.open("alhadath-hirek-data").then(function (c) {
+      return c.put("/alhadath-hirek-state.json", new Response(json, { headers: { "Content-Type": "application/json" } }));
     }).catch(function () {});
   }
 }
@@ -187,8 +187,8 @@ function loadState() {
   try { candidates.push(parseState(localStorage.getItem(STATE_KEY))); } catch (e) {}
   var jobs = [idbGet(STATE_KEY).then(parseState).catch(function () { return null; })];
   if (window.caches) {
-    jobs.push(caches.open("hwsw-hirek-data").then(function (c) {
-      return c.match("/hwsw-hirek-state.json");
+    jobs.push(caches.open("alhadath-hirek-data").then(function (c) {
+      return c.match("/alhadath-hirek-state.json");
     }).then(function (r) { return r ? r.text() : null; }).then(parseState).catch(function () { return null; }));
   }
   return Promise.all(jobs).then(function (rest) {
@@ -267,9 +267,9 @@ $("notifyBtn").addEventListener("click", function () {
 });
 function notifyNew(items) {
   if (!state.settings.notify || !("Notification" in window) || Notification.permission !== "granted") return;
-  var title = "HWSW Hírek";
+  var title = "Al Hadath Hírek";
   var body = items.length === 1 ? items[0].title : items.length + " új hír";
-  var opts = { body: body, icon: "https://www.google.com/s2/favicons?domain=www.hwsw.hu&sz=256", tag: "hwsw-hirek-uj" };
+  var opts = { body: body, icon: "https://www.google.com/s2/favicons?domain=www.alhadath.net&sz=256", tag: "alhadath-hirek-uj" };
   if (navigator.serviceWorker && navigator.serviceWorker.ready) {
     navigator.serviceWorker.ready.then(function (reg) {
       if (reg.showNotification) return reg.showNotification(title, opts);
@@ -296,16 +296,11 @@ function mapItem(x) {
     if (!img) img = m[1];
     html = html.replace(/<img[^>]*>/i, "");
   }
-  var tag = (x.categories && x.categories[0]) || "";
-  if (!tag) {
-    var sec = (x.link || "").match(/hwsw\.hu\/([^/]+)\//);
-    var names = { hirek: "Hírek", daralo: "Daráló" };
-    if (sec) tag = names[sec[1]] || (sec[1].charAt(0).toUpperCase() + sec[1].slice(1));
-  }
-  if (tag) tag = tag.charAt(0).toUpperCase() + tag.slice(1);
+  var tag = (x.categories && x.categories[0]) || "الحدث";
+  if (/news\.google\.com/.test(html)) html = "";
   return {
     id: x.guid || x.link,
-    title: (x.title || "").trim(),
+    title: (x.title || "").trim().replace(/\s*-\s*الحدث\s*$/, ""),
     url: x.link || "",
     date: (x.pubDate || "").replace(" ", "T"),
     tag: tag,
@@ -322,6 +317,15 @@ function fetchTimeout(url, ms) {
     clearTimeout(t); return r;
   }, function (e) { clearTimeout(t); throw e; });
 }
+function sortItems(items) {
+  var seen = {}, out = [];
+  items.forEach(function (a) {
+    var k = a.title.replace(/\s+/g, " ");
+    if (!seen[k]) { seen[k] = 1; out.push(a); }
+  });
+  out.sort(function (a, b) { return new Date(b.date) - new Date(a.date); });
+  return out.slice(0, 30);
+}
 function fetchRss2Json() {
   return fetchTimeout(FEED_URL, 9000).then(function (r) {
     if (!r.ok) throw new Error(r.status);
@@ -330,7 +334,7 @@ function fetchRss2Json() {
     if (d.status && d.status !== "ok") throw new Error(d.status);
     var items = (d.items || []).map(mapItem).filter(function (a) { return a.title && a.id; });
     if (!items.length) throw new Error("üres");
-    return items.slice(0, 30);
+    return sortItems(items);
   });
 }
 function xmlChildText(el, names) {
@@ -346,7 +350,7 @@ function parseFeedXml(text) {
   var nodes = doc.getElementsByTagName("item");
   if (!nodes.length) nodes = doc.getElementsByTagName("entry");
   var items = [];
-  for (var i = 0; i < nodes.length && items.length < 30; i++) {
+  for (var i = 0; i < nodes.length && items.length < 100; i++) {
     var el = nodes[i];
     var link = xmlChildText(el, ["link"]);
     if (!link) {
@@ -389,7 +393,7 @@ function parseFeedXml(text) {
     if (a.title && a.id) items.push(a);
   }
   if (!items.length) throw new Error("üres");
-  return items;
+  return sortItems(items);
 }
 function fetchXml(url, ms) {
   return fetchTimeout(url, ms || 10000).then(function (r) {
@@ -400,10 +404,10 @@ function fetchXml(url, ms) {
 function fetchFeed() {
   var enc = encodeURIComponent(RSS_URL);
   var sources = [
+    function () { return fetchXml("https://corsproxy.site/?url=" + enc, 15000); },
     function () { return fetchRss2Json(); },
-    function () { return fetchXml("https://corsproxy.site/?url=" + enc, 12000); },
     function () { return fetchXml("https://api.allorigins.win/raw?url=" + enc, 9000); },
-    function () { return fetchXml("https://corsproxy.site/?url=" + enc, 12000); },
+    function () { return fetchXml("https://corsproxy.site/?url=" + enc, 15000); },
     function () { return fetchXml(RSS_URL, 7000); }
   ];
   var i = 0;
@@ -490,14 +494,14 @@ function sanitize(node) {
     });
     if (el.tagName === "A") {
       var href = el.getAttribute("href") || "";
-      if (href.charAt(0) === "/") el.setAttribute("href", "https://www.hwsw.hu" + href);
+      if (href.charAt(0) === "/") el.setAttribute("href", "https://www.alhadath.net" + href);
       if (!/^https?:/i.test(el.getAttribute("href") || "")) el.removeAttribute("href");
       el.setAttribute("target", "_blank");
       el.setAttribute("rel", "noopener");
     }
     if (el.tagName === "IMG") {
       var src = el.getAttribute("src") || el.getAttribute("data-src") || "";
-      if (src.charAt(0) === "/") src = "https://www.hwsw.hu" + src;
+      if (src.charAt(0) === "/") src = "https://www.alhadath.net" + src;
       if (/^https?:/i.test(src)) { el.setAttribute("src", src); el.setAttribute("loading", "lazy"); }
       else el.remove();
     }
@@ -505,7 +509,7 @@ function sanitize(node) {
   return node.innerHTML;
 }
 function fetchBody(a) {
-  if (!a.html) return Promise.reject(new Error("nincs szöveg"));
+  if (!a.html) return Promise.resolve("");
   var doc = new DOMParser().parseFromString("<div>" + a.html + "</div>", "text/html");
   var el = doc.body.firstChild;
   if (!el || !el.textContent.trim()) return Promise.reject(new Error("nincs szöveg"));

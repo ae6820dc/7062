@@ -1,4 +1,4 @@
-const cacheName = "hwsw-hirek-970791ca6cdf1bc5-v4";
+const cacheName = "alhadath-hirek-7e99c82a2afe2887-v1";
 const files = ["./sample1.html", "./sample1.webmanifest", "./icon.svg"];
 
 self.addEventListener("install", event => {
@@ -12,7 +12,7 @@ self.addEventListener("install", event => {
 self.addEventListener("activate", event => {
   event.waitUntil((async () => {
     const keys = await caches.keys();
-    await Promise.all(keys.filter(k => k.startsWith("hwsw-hirek-") && k !== cacheName && k !== "hwsw-hirek-data").map(k => caches.delete(k)));
+    await Promise.all(keys.filter(k => k.startsWith("alhadath-hirek-") && k !== cacheName && k !== "alhadath-hirek-data").map(k => caches.delete(k)));
     await self.clients.claim();
   })());
 });
