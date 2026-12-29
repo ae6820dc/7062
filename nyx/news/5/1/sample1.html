@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<link rel="manifest" href="./sample1.webmanifest">
+<link rel="apple-touch-icon" href="../../../reader/icons/icon-192.png">
+<link rel="icon" type="image/png" sizes="192x192" href="../../../reader/icons/icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="xHamsterLive">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#1c1c1e">
+<title>xHamsterLive</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body { margin:0; font-family: system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--ink); -webkit-tap-highlight-color:transparent; }
+  body[data-theme="light"]{--bg:#e9ebee;--sheet:#fff;--ink:#202124;--muted:#5f6368;--bar:#fff;--border:#dadce0;--hover:#f0f2f5;--accent:#b3540a;--accent-ink:#fff}
+  body[data-theme="sepia"]{--bg:#e3d5b8;--sheet:#f7f0dc;--ink:#3b2f23;--muted:#7a6a55;--bar:#f3ead2;--border:#d8c9a3;--hover:#efe3c6;--accent:#8a5a19;--accent-ink:#fff}
+  body[data-theme="dark"]{--bg:#0e1013;--sheet:#17191d;--ink:#e3e6e8;--muted:#9aa0a6;--bar:#17191d;--border:#2c3036;--hover:#22262c;--accent:#ffb74d;--accent-ink:#2e1a00}
+  button{font:inherit;cursor:pointer}
+  .bar{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:.4rem;padding:.5rem .7rem;padding-top:calc(.5rem + env(safe-area-inset-top));background:var(--bar);border-bottom:1px solid var(--border)}
+  .bar h1{font-size:1.05rem;margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .bar button{background:var(--sheet);color:var(--ink);border:1px solid var(--border);border-radius:.55rem;padding:.38rem .6rem;font-size:.92rem}
+  .bar button:active{background:var(--hover)}
+  main{max-width:560px;margin:0 auto;padding:1rem .9rem calc(1.2rem + env(safe-area-inset-bottom))}
+  .card{background:var(--sheet);border:1px solid var(--border);border-radius:.9rem;padding:1rem;margin-bottom:.9rem}
+  .open{display:block;text-align:center;background:var(--accent);color:var(--accent-ink);text-decoration:none;font-weight:700;border-radius:.8rem;padding:1.05rem;font-size:1.12em}
+  .open:active{opacity:.85}
+  .last{color:var(--muted);font-size:.88em;text-align:center;margin:.7rem 0 0}
+  label{display:block;font-size:.9em;color:var(--muted);margin-bottom:.4rem}
+  input[type="url"]{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--border);border-radius:.6rem;padding:.65rem}
+  .row{display:flex;gap:.5rem;margin-top:.6rem}
+  .row a,.row button{flex:1;text-align:center;border-radius:.6rem;padding:.65rem;font-size:.98em;text-decoration:none}
+  .row a{background:var(--accent);color:var(--accent-ink);font-weight:700}
+  .row a[aria-disabled="true"]{opacity:.45;pointer-events:none}
+  .row button{background:var(--sheet);color:var(--ink);border:1px solid var(--border)}
+  .hint{color:var(--muted);font-size:.86em;margin:.6rem 0 0}
+  .foot{color:var(--muted);font-size:.78rem;text-align:center;margin-top:1.1rem}
+  #installBtn{width:100%;background:var(--sheet);color:var(--ink);border:1px solid var(--border);border-radius:.8rem;padding:.8rem;font-size:1em}
+</style>
+</head>
+<body data-theme="dark">
+<header class="bar">
+  <h1>xHamsterLive</h1>
+  <button id="zoomOut" type="button" aria-label="Kisebb betű">A−</button>
+  <button id="zoomIn" type="button" aria-label="Nagyobb betű">A+</button>
+  <button id="themeBtn" type="button" aria-label="Téma">◐</button>
+</header>
+<main id="main">
+  <section class="card">
+    <a class="open" id="openMain" href="https://hu.xhamsterlive.com/" target="_blank" rel="noopener">Megnyitás</a>
+    <p class="last" id="lastOpened"></p>
+  </section>
+  <section class="card">
+    <label for="favUrl">Kedvenc oldal</label>
+    <input id="favUrl" type="url" inputmode="url" placeholder="https://hu.xhamsterlive.com/…" autocomplete="off">
+    <div class="row">
+      <a id="openFav" href="#" target="_blank" rel="noopener" aria-disabled="true">Megnyitás</a>
+      <button id="clearFav" type="button">Törlés</button>
+    </div>
+    <p class="hint" id="favHint">Csak ezen a telefonon mentődik.</p>
+  </section>
+  <button id="installBtn" type="button" hidden>Telepítés</button>
+  <p class="hint" id="installHint" hidden></p>
+  <p class="foot">Program ID: cf4c5606f96017e7</p>
+</main>
+<script>
+(function(){
+  "use strict";
+  var KEY = "xhl-launcher-v1";
+  var DATA_CACHE = "xhl-launcher-data";
+  var state = { theme:"dark", zoom:100, fav:"", last:0 };
+  var loaded = false;
+  var $ = function(id){ return document.getElementById(id); };
+
+  function idb(op, value){
+    return new Promise(function(resolve){
+      if (!window.indexedDB) return resolve(null);
+      var req;
+      try { req = indexedDB.open("xhl-launcher", 1); } catch(e){ return resolve(null); }
+      req.onupgradeneeded = function(){ req.result.createObjectStore("kv"); };
+      req.onerror = function(){ resolve(null); };
+      req.onsuccess = function(){
+        var db = req.result;
+        try {
+          var tx = db.transaction("kv", op === "get" ? "readonly" : "readwrite");
+          var store = tx.objectStore("kv");
+          var r = op === "get" ? store.get(KEY) : store.put(value, KEY);
+          r.onsuccess = function(){ resolve(op === "get" ? r.result : true); db.close(); };
+          r.onerror = function(){ resolve(null); db.close(); };
+        } catch(e){ resolve(null); }
+      };
+    });
+  }
+  function cacheStore(op, value){
+    if (!window.caches) return Promise.resolve(null);
+    return caches.open(DATA_CACHE).then(function(cache){
+      if (op === "get") {
+        return cache.match("./" + KEY).then(function(hit){
+          return hit ? hit.text() : null;
+        });
+      }
+      return cache.put("./" + KEY, new Response(value, { headers:{ "Content-Type":"application/json" } })).then(function(){ return true; });
+    }).catch(function(){ return null; });
+  }
+  function save(){
+    if (!loaded) return;
+    var text = JSON.stringify(state);
+    try { localStorage.setItem(KEY, text); } catch(e){}
+    idb("put", text);
+    cacheStore("put", text);
+  }
+  function parse(text){
+    if (!text) return null;
+    try { var o = JSON.parse(text); return (o && typeof o === "object") ? o : null; } catch(e){ return null; }
+  }
+  function load(){
+    var local = null;
+    try { local = parse(localStorage.getItem(KEY)); } catch(e){}
+    return Promise.all([idb("get"), cacheStore("get")]).then(function(vals){
+      var cands = [local, parse(vals[0]), parse(vals[1])].filter(Boolean);
+      cands.sort(function(a,b){ return (b.savedAt||0) - (a.savedAt||0); });
+      if (cands.length) {
+        var s = cands[0];
+        if (["light","sepia","dark"].indexOf(s.theme) >= 0) state.theme = s.theme;
+        if (s.zoom >= 70 && s.zoom <= 180) state.zoom = s.zoom;
+        if (typeof s.fav === "string") state.fav = s.fav;
+        if (s.last) state.last = s.last;
+      }
+      loaded = true;
+    });
+  }
+  function stamp(){ state.savedAt = Date.now(); save(); }
+
+  function fmtLast(){
+    if (!state.last) return "";
+    var d = new Date(state.last);
+    return "Utoljára megnyitva: " + d.toLocaleDateString("hu-HU") + " " +
+      d.toLocaleTimeString("hu-HU", { hour:"2-digit", minute:"2-digit" });
+  }
+  function validFav(u){
+    try {
+      var url = new URL(u);
+      return (url.protocol === "https:" || url.protocol === "http:") ? url.href : "";
+    } catch(e){ return ""; }
+  }
+  function render(){
+    document.body.dataset.theme = state.theme;
+    $("main").style.fontSize = state.zoom + "%";
+    $("lastOpened").textContent = fmtLast();
+    var fav = validFav(state.fav);
+    var link = $("openFav");
+    if (fav) { link.href = fav; link.removeAttribute("aria-disabled"); }
+    else { link.href = "#"; link.setAttribute("aria-disabled","true"); }
+    if (document.activeElement !== $("favUrl")) $("favUrl").value = state.fav;
+  }
+
+  function markOpened(){ state.last = Date.now(); stamp(); render(); }
+  $("openMain").addEventListener("click", markOpened);
+  $("openFav").addEventListener("click", function(e){
+    if (!validFav(state.fav)) { e.preventDefault(); return; }
+    markOpened();
+  });
+  $("favUrl").addEventListener("input", function(){
+    state.fav = this.value.trim();
+    stamp(); render();
+  });
+  $("clearFav").addEventListener("click", function(){
+    state.fav = ""; $("favUrl").value = ""; stamp(); render();
+  });
+  $("zoomIn").addEventListener("click", function(){
+    state.zoom = Math.min(180, state.zoom + 10); stamp(); render();
+  });
+  $("zoomOut").addEventListener("click", function(){
+    state.zoom = Math.max(70, state.zoom - 10); stamp(); render();
+  });
+  $("themeBtn").addEventListener("click", function(){
+    var order = ["light","sepia","dark"];
+    state.theme = order[(order.indexOf(state.theme) + 1) % order.length];
+    stamp(); render();
+  });
+
+  var deferred = null;
+  var isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  var standalone = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+  window.addEventListener("beforeinstallprompt", function(e){
+    e.preventDefault(); deferred = e;
+    if (!standalone) $("installBtn").hidden = false;
+  });
+  $("installBtn").addEventListener("click", function(){
+    if (deferred) { deferred.prompt(); deferred = null; $("installBtn").hidden = true; }
+  });
+  if (isIOS && !standalone) {
+    $("installHint").hidden = false;
+    $("installHint").textContent = "Telepítés: Megosztás → Főképernyőhöz adás";
+  }
+
+  if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
+    navigator.serviceWorker.register("./sw.js").catch(function(){});
+  }
+
+  load().then(render);
+})();
+</script>
+</body>
+</html>
