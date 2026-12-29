@@ -28295,7 +28295,7 @@ async function dictTap(event) {
 
 
 /* ================= hírek ================= */
-var FEED_URL='https://api.rss2json.com/v1/api.json?rss_url='+encodeURIComponent('https://news.mit.edu/rss/feed');
+var FEED_URL='https://api.rss2json.com/v1/api.json?rss_url='+encodeURIComponent('https://news.mit.edu/rss/feed')+'&count=30';
 function setStatus(t){$('status').textContent=t||'';}
 function fmtDate(s){var d=new Date(String(s||'').replace(' ','T'));if(isNaN(d))return s||'';
   return d.toLocaleDateString('hu-HU',{year:'numeric',month:'long',day:'numeric'});}
