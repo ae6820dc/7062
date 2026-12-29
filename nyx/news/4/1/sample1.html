@@ -114,6 +114,7 @@
 <script>
 "use strict";
 var FEED_URL = "https://api.rss2json.com/v1/api.json?rss_url=https%3A%2F%2Fwww.gsmarena.com%2Frss-news-reviews.php3&count=30";
+var RSS_URL = "https://www.gsmarena.com/rss-news-reviews.php3";
 var STATE_KEY = "gsm-hirek-state-v1";
 var $ = function (id) { return document.getElementById(id); };
 var mainEl = $("main"), listEl = $("list"), statusEl = $("status");
@@ -312,8 +313,16 @@ function mapItem(x) {
     html: html
   };
 }
-function fetchFeedOnce() {
-  return fetch(FEED_URL, { cache: "no-store" }).then(function (r) {
+function fetchTimeout(url, ms) {
+  if (typeof AbortController === "undefined") return fetch(url);
+  var c = new AbortController();
+  var t = setTimeout(function () { c.abort(); }, ms);
+  return fetch(url, { signal: c.signal }).then(function (r) {
+    clearTimeout(t); return r;
+  }, function (e) { clearTimeout(t); throw e; });
+}
+function fetchRss2Json() {
+  return fetchTimeout(FEED_URL, 9000).then(function (r) {
     if (!r.ok) throw new Error(r.status);
     return r.json();
   }).then(function (d) {
@@ -323,13 +332,88 @@ function fetchFeedOnce() {
     return items.slice(0, 30);
   });
 }
-function fetchFeed(attempt) {
-  attempt = attempt || 1;
-  return fetchFeedOnce().catch(function (err) {
-    if (attempt >= 3) throw err;
-    return new Promise(function (resolve) { setTimeout(resolve, attempt === 1 ? 1000 : 2500); })
-      .then(function () { return fetchFeed(attempt + 1); });
-  });
+function xmlChildText(el, names) {
+  for (var i = 0; i < names.length; i++) {
+    var n = el.getElementsByTagName(names[i])[0];
+    if (n && n.textContent && n.textContent.trim()) return n.textContent.trim();
+  }
+  return "";
+}
+function parseFeedXml(text) {
+  var doc = new DOMParser().parseFromString(text, "text/xml");
+  if (doc.getElementsByTagName("parsererror").length) throw new Error("xml");
+  var nodes = doc.getElementsByTagName("item");
+  if (!nodes.length) nodes = doc.getElementsByTagName("entry");
+  var items = [];
+  for (var i = 0; i < nodes.length && items.length < 30; i++) {
+    var el = nodes[i];
+    var link = xmlChildText(el, ["link"]);
+    if (!link) {
+      var ln = el.getElementsByTagName("link")[0];
+      if (ln) link = ln.getAttribute("href") || "";
+    }
+    var desc = xmlChildText(el, ["description", "summary"]);
+    var content = xmlChildText(el, ["content:encoded", "content"]) || desc;
+    var img = "";
+    var mediaNames = ["media:thumbnail", "media:content", "enclosure", "itunes:image"];
+    for (var j = 0; j < mediaNames.length && !img; j++) {
+      var mn = el.getElementsByTagName(mediaNames[j])[0];
+      if (mn) img = mn.getAttribute("url") || mn.getAttribute("href") || "";
+    }
+    if (!img) {
+      var m = (content + desc).match(/<img[^>]+src=["']([^"']+)["']/i);
+      if (m) img = m[1];
+    }
+    var cats = [];
+    var catNodes = el.getElementsByTagName("category");
+    for (var k = 0; k < catNodes.length; k++) {
+      var ct = catNodes[k].textContent.trim() || catNodes[k].getAttribute("term") || "";
+      if (ct) cats.push(ct);
+    }
+    var dateRaw = xmlChildText(el, ["pubDate", "published", "updated", "dc:date"]);
+    var a = mapItem({
+      guid: xmlChildText(el, ["guid", "id"]) || link,
+      link: link,
+      title: xmlChildText(el, ["title"]),
+      pubDate: dateRaw,
+      categories: cats,
+      author: xmlChildText(el, ["dc:creator", "author", "name"]),
+      thumbnail: img,
+      enclosure: { link: img },
+      content: content,
+      description: desc
+    });
+    var d = new Date(dateRaw);
+    if (!isNaN(d)) a.date = d.toISOString();
+    if (a.title && a.id) items.push(a);
+  }
+  if (!items.length) throw new Error("üres");
+  return items;
+}
+function fetchXml(url, ms) {
+  return fetchTimeout(url, ms || 10000).then(function (r) {
+    if (!r.ok) throw new Error(r.status);
+    return r.text();
+  }).then(parseFeedXml);
+}
+function fetchFeed() {
+  var enc = encodeURIComponent(RSS_URL);
+  var sources = [
+    function () { return fetchRss2Json(); },
+    function () { return fetchXml("https://corsproxy.site/?url=" + enc, 12000); },
+    function () { return fetchXml("https://api.allorigins.win/raw?url=" + enc, 9000); },
+    function () { return fetchXml("https://corsproxy.site/?url=" + enc, 12000); },
+    function () { return fetchXml(RSS_URL, 7000); }
+  ];
+  var i = 0;
+  function next(err) {
+    if (i >= sources.length) throw err || new Error("feed");
+    var src = sources[i++];
+    var run = function () { return src().catch(next); };
+    if (i === 1) return run();
+    return new Promise(function (resolve) { setTimeout(resolve, 600); }).then(run);
+  }
+  return next();
 }
 function refreshNews() {
   setStatus("Frissítés…");
