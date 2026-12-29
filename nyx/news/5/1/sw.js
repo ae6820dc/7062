@@ -1,4 +1,4 @@
-const cacheName = "xhl-cf4c5606f96017e7-v4";
+const cacheName = "xhl-cf4c5606f96017e7-v5";
 const files = ["./sample1.html", "./sample1.webmanifest", "./icon.svg"];
 
 self.addEventListener("install", event => {
