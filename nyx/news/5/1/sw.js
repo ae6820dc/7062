@@ -1,4 +1,4 @@
-const cacheName = "xhl-cf4c5606f96017e7-v3";
+const cacheName = "xhl-cf4c5606f96017e7-v4";
 const files = ["./sample1.html", "./sample1.webmanifest", "./icon.svg"];
 
 self.addEventListener("install", event => {
@@ -21,6 +21,7 @@ self.addEventListener("fetch", event => {
   if (event.request.method !== "GET") return;
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
+  if (!files.some(file => new URL(file, self.location.href).pathname === url.pathname)) return;
   event.respondWith((async () => {
     const cache = await caches.open(cacheName);
     try {
@@ -30,7 +31,7 @@ self.addEventListener("fetch", event => {
     } catch (e) {
       const hit = await cache.match(event.request, { ignoreSearch: true });
       if (hit) return hit;
-      return cache.match("./sample1.html");
+      throw e;
     }
   })());
 });
