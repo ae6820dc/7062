@@ -1,4 +1,4 @@
-const cacheName = "mit-hirek-d598b36997aa1679-v2";
+const cacheName = "mit-hirek-d598b36997aa1679-v3";
 const files = ["./sample1.html", "./sample1.webmanifest", "../../../reader/icons/icon-192.png", "../../../reader/icons/icon-512.png"];
 
 self.addEventListener("install", event => {
@@ -12,13 +12,15 @@ self.addEventListener("install", event => {
 self.addEventListener("activate", event => {
   event.waitUntil((async () => {
     const keys = await caches.keys();
-    await Promise.all(keys.filter(k => k !== cacheName).map(k => caches.delete(k)));
+    await Promise.all(keys.filter(k => k.startsWith("mit-hirek-") && k !== cacheName && k !== "mit-hirek-data").map(k => caches.delete(k)));
     await self.clients.claim();
   })());
 });
 
 self.addEventListener("fetch", event => {
   if (event.request.method !== "GET") return;
+  const url = new URL(event.request.url);
+  if (url.origin !== self.location.origin) return;
   event.respondWith((async () => {
     const cache = await caches.open(cacheName);
     try {
@@ -30,5 +32,14 @@ self.addEventListener("fetch", event => {
       if (hit) return hit;
       return cache.match("./sample1.html");
     }
+  })());
+});
+
+self.addEventListener("notificationclick", event => {
+  event.notification.close();
+  event.waitUntil((async () => {
+    const all = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    if (all.length) return all[0].focus();
+    return self.clients.openWindow("./sample1.html");
   })());
 });
