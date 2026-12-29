@@ -1,5 +1,5 @@
-const cacheName = "gsm-hirek-4fc00937b4eb375d";
-const files = ["./sample1.html", "./sample1.webmanifest", "../../../reader/icons/icon-192.png", "../../../reader/icons/icon-512.png"];
+const cacheName = "gsm-hirek-4fc00937b4eb375d-v2";
+const files = ["./sample1.html", "./sample1.webmanifest", "./icon.svg"];
 
 self.addEventListener("install", event => {
   event.waitUntil((async () => {

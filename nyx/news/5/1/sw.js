@@ -1,5 +1,5 @@
-const cacheName = "xhl-cf4c5606f96017e7";
-const files = ["./sample1.html", "./sample1.webmanifest", "../../../reader/icons/icon-192.png", "../../../reader/icons/icon-512.png"];
+const cacheName = "xhl-cf4c5606f96017e7-v2";
+const files = ["./sample1.html", "./sample1.webmanifest", "./icon.svg"];
 
 self.addEventListener("install", event => {
   event.waitUntil((async () => {

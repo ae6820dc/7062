@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <link rel="manifest" href="./sample1.webmanifest">
-<link rel="apple-touch-icon" href="../../../reader/icons/icon-192.png">
-<link rel="icon" type="image/png" sizes="192x192" href="../../../reader/icons/icon-192.png">
+<link rel="apple-touch-icon" href="https://www.who.int/apple-touch-icon-precomposed.png">
+<link rel="icon" type="image/svg+xml" href="./icon.svg">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="WHO Hírek">
@@ -269,7 +269,7 @@ function notifyNew(items) {
   if (!state.settings.notify || !("Notification" in window) || Notification.permission !== "granted") return;
   var title = "WHO Hírek";
   var body = items.length === 1 ? items[0].title : items.length + " új hír";
-  var opts = { body: body, icon: "../../../reader/icons/icon-192.png", tag: "who-hirek-uj" };
+  var opts = { body: body, icon: "https://www.who.int/apple-touch-icon-precomposed.png", tag: "who-hirek-uj" };
   if (navigator.serviceWorker && navigator.serviceWorker.ready) {
     navigator.serviceWorker.ready.then(function (reg) {
       if (reg.showNotification) return reg.showNotification(title, opts);

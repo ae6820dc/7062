@@ -1,5 +1,5 @@
-const cacheName = "mt-hirek-d9f488880753c2bf";
-const files = ["./sample1.html", "./sample1.webmanifest", "../../../reader/icons/icon-192.png", "../../../reader/icons/icon-512.png"];
+const cacheName = "mt-hirek-d9f488880753c2bf-v2";
+const files = ["./sample1.html", "./sample1.webmanifest", "./icon.svg"];
 
 self.addEventListener("install", event => {
   event.waitUntil((async () => {

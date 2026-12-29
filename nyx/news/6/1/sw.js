@@ -1,5 +1,5 @@
-const cacheName = "hwsw-hirek-970791ca6cdf1bc5";
-const files = ["./sample1.html", "./sample1.webmanifest", "../../../reader/icons/icon-192.png", "../../../reader/icons/icon-512.png"];
+const cacheName = "hwsw-hirek-970791ca6cdf1bc5-v2";
+const files = ["./sample1.html", "./sample1.webmanifest", "./icon.svg"];
 
 self.addEventListener("install", event => {
   event.waitUntil((async () => {

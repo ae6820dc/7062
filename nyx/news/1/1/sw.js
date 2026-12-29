@@ -1,5 +1,5 @@
-const cacheName = "mit-hirek-d598b36997aa1679-v3";
-const files = ["./sample1.html", "./sample1.webmanifest", "../../../reader/icons/icon-192.png", "../../../reader/icons/icon-512.png"];
+const cacheName = "mit-hirek-d598b36997aa1679-v4";
+const files = ["./sample1.html", "./sample1.webmanifest", "./icon.svg"];
 
 self.addEventListener("install", event => {
   event.waitUntil((async () => {
