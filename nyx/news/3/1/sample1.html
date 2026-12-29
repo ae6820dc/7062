@@ -1,0 +1,520 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<link rel="manifest" href="./sample1.webmanifest">
+<link rel="apple-touch-icon" href="../../../reader/icons/icon-192.png">
+<link rel="icon" type="image/png" sizes="192x192" href="../../../reader/icons/icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Moscow Times Hírek">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#1a1a2e">
+<title>Moscow Times Hírek</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body { margin:0; font-family: system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--ink); -webkit-tap-highlight-color:transparent; }
+  body[data-theme="light"]{--bg:#e9ebee;--sheet:#fff;--ink:#202124;--muted:#5f6368;--bar:#fff;--border:#dadce0;--hover:#f0f2f5;--accent:#1a1a2e;--accent-ink:#fff}
+  body[data-theme="sepia"]{--bg:#e3d5b8;--sheet:#f7f0dc;--ink:#3b2f23;--muted:#7a6a55;--bar:#f3ead2;--border:#d8c9a3;--hover:#efe3c6;--accent:#8a5a19;--accent-ink:#fff}
+  body[data-theme="dark"]{--bg:#0e1013;--sheet:#17191d;--ink:#e3e6e8;--muted:#9aa0a6;--bar:#17191d;--border:#2c3036;--hover:#22262c;--accent:#e8b34d;--accent-ink:#1a1a2e}
+  button{font:inherit;color:inherit;cursor:pointer}
+  [hidden]{display:none!important}
+  #app{display:flex;flex-direction:column;height:100%;height:100dvh}
+  #topbar{flex:none;display:flex;align-items:center;gap:4px;min-height:56px;padding:calc(4px + env(safe-area-inset-top)) 8px 4px;background:var(--bar);border-bottom:1px solid var(--border);z-index:30}
+  #appTitle{flex:1;font-size:19px;font-weight:700;padding:0 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .icon-btn{flex:none;min-width:42px;height:42px;padding:0 8px;display:grid;place-items:center;border:0;border-radius:10px;background:transparent;font-size:17px;font-weight:600}
+  .icon-btn:hover{background:var(--hover)}
+  #settingsBtn{font-family:Georgia,serif;font-weight:700}
+  #installBtn{font-size:14px;color:var(--accent)}
+  #ptr{flex:none;height:0;overflow:hidden;display:grid;place-items:center;color:var(--muted);font-size:13px;transition:height .15s}
+  #main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+  .wrap{max-width:760px;margin:0 auto;padding:12px 12px 90px}
+  #status{color:var(--muted);font-size:13px;margin:2px 2px 10px;min-height:18px}
+  .card{background:var(--sheet);border:1px solid var(--border);border-radius:14px;overflow:hidden;margin:0 0 14px;cursor:pointer}
+  .card img.thumb{display:block;width:100%;aspect-ratio:16/8;object-fit:cover;background:var(--hover)}
+  .card-body{padding:12px 14px 14px}
+  .card h2{font-size:calc(19px * var(--fs,1));line-height:1.3;margin:0 0 6px}
+  .meta{color:var(--muted);font-size:13px;margin:0}
+  .badge{display:inline-block;background:var(--accent);color:var(--accent-ink);border-radius:6px;padding:1px 7px;font-size:12px;font-weight:700;margin-right:6px;vertical-align:2px}
+  #article{background:var(--sheet);border:1px solid var(--border);border-radius:14px;padding:16px 18px 20px}
+  #article h1{font-size:calc(26px * var(--fs,1));line-height:1.25;margin:0 0 8px}
+  #article img.hero{display:block;width:100%;border-radius:10px;margin:10px 0}
+  #artBody{font-size:calc(17px * var(--fs,1));line-height:1.6;overflow-wrap:break-word}
+  #artBody img{max-width:100%;height:auto;border-radius:8px}
+  #artBody a{color:var(--accent)}
+  #artBody table{max-width:100%;overflow-x:auto;display:block}
+  .btn{display:inline-block;border:1px solid var(--border);background:var(--hover);border-radius:10px;padding:10px 14px;font-weight:600;text-decoration:none;color:inherit;margin:6px 6px 0 0}
+  .btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+  #settings{position:fixed;inset:auto 0 0 0;background:var(--sheet);border-top:1px solid var(--border);border-radius:16px 16px 0 0;padding:16px 18px calc(18px + env(safe-area-inset-bottom));z-index:40;max-width:760px;margin:0 auto;box-shadow:0 -8px 30px rgba(0,0,0,.25)}
+  #settings h3{margin:0 0 12px;font-size:17px}
+  .row{display:flex;align-items:center;gap:8px;margin:0 0 12px;flex-wrap:wrap}
+  .row .lbl{flex:1;min-width:130px}
+  .seg button{border:1px solid var(--border);background:var(--hover);border-radius:9px;padding:8px 12px}
+  .seg button.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+  .note{color:var(--muted);font-size:13px;margin:0}
+  #pid{color:var(--muted);font-size:12px;text-align:center;margin:18px 0 0}
+</style>
+</head>
+<body data-theme="light">
+<div id="app">
+  <header id="topbar">
+    <button class="icon-btn" id="backBtn" type="button" aria-label="Vissza" hidden>‹</button>
+    <div id="appTitle">Moscow Times Hírek</div>
+    <button class="icon-btn" id="zoomOut" type="button" aria-label="Kisebb betű">A−</button>
+    <button class="icon-btn" id="zoomIn" type="button" aria-label="Nagyobb betű">A+</button>
+    <button class="icon-btn" id="refreshBtn" type="button" aria-label="Frissítés">⟳</button>
+    <button class="icon-btn" id="installBtn" type="button" hidden>Telepítés</button>
+    <button class="icon-btn" id="settingsBtn" type="button" aria-label="Beállítások">Aa</button>
+  </header>
+  <div id="ptr">Frissítés</div>
+  <main id="main">
+    <div class="wrap">
+      <p id="status"></p>
+      <section id="list"></section>
+      <article id="article" hidden>
+        <h1 id="artTitle"></h1>
+        <p class="meta" id="artMeta"></p>
+        <img class="hero" id="artImg" alt="" hidden>
+        <div id="artBody"></div>
+        <a class="btn primary" id="artLink" href="https://ru.themoscowtimes.com/" target="_blank" rel="noopener">Megnyitás a Moscow Times oldalán</a>
+      </article>
+      <p id="pid">Program ID: d9f488880753c2bf</p>
+    </div>
+  </main>
+</div>
+
+<section id="settings" hidden aria-label="Beállítások">
+  <h3>Beállítások</h3>
+  <div class="row"><span class="lbl">Téma</span>
+    <span class="seg" id="themeSeg">
+      <button type="button" data-theme="light">Világos</button>
+      <button type="button" data-theme="sepia">Szépia</button>
+      <button type="button" data-theme="dark">Sötét</button>
+    </span>
+  </div>
+  <div class="row"><span class="lbl">Betűméret</span>
+    <span class="seg">
+      <button type="button" id="fsDown">A−</button>
+      <button type="button" id="fsVal">100%</button>
+      <button type="button" id="fsUp">A+</button>
+    </span>
+  </div>
+  <div class="row"><span class="lbl">Értesítés új hírről</span>
+    <span class="seg"><button type="button" id="notifyBtn">Ki</button></span>
+  </div>
+  <p class="note" id="notifyNote">Csak megnyitáskor és frissítéskor jelez.</p>
+  <div class="row" style="margin-top:14px">
+    <button class="btn" id="closeSettings" type="button">Bezárás</button>
+  </div>
+</section>
+
+<script>
+"use strict";
+var FEED_URL = "https://api.rss2json.com/v1/api.json?rss_url=https%3A%2F%2Fru.themoscowtimes.com%2Frss%2Fnews&count=30";
+var STATE_KEY = "mt-hirek-state-v1";
+var $ = function (id) { return document.getElementById(id); };
+var mainEl = $("main"), listEl = $("list"), statusEl = $("status");
+
+var state = {
+  savedAt: 0,
+  settings: { theme: "light", fs: 1, notify: false },
+  articles: [],
+  seenIds: [],
+  newIds: [],
+  last: null,        // {id, view:"list"|"article", scroll}
+  body: null         // {id, html} — az utoljára megnyitott cikk szövege
+};
+var loaded = false;
+var currentId = null;
+
+/* ---------- hármas mentés: localStorage + IndexedDB + Cache ---------- */
+function idbOpen() {
+  return new Promise(function (res, rej) {
+    var r = indexedDB.open("mt-hirek", 1);
+    r.onupgradeneeded = function () { r.result.createObjectStore("kv"); };
+    r.onsuccess = function () { res(r.result); };
+    r.onerror = function () { rej(r.error); };
+  });
+}
+function idbGet(key) {
+  return idbOpen().then(function (db) {
+    return new Promise(function (res, rej) {
+      var q = db.transaction("kv").objectStore("kv").get(key);
+      q.onsuccess = function () { res(q.result || null); };
+      q.onerror = function () { rej(q.error); };
+    });
+  });
+}
+function idbPut(key, val) {
+  return idbOpen().then(function (db) {
+    return new Promise(function (res, rej) {
+      var q = db.transaction("kv", "readwrite").objectStore("kv").put(val, key);
+      q.onsuccess = function () { res(); };
+      q.onerror = function () { rej(q.error); };
+    });
+  });
+}
+var saveTimer = null;
+function saveState() {
+  if (!loaded) return;
+  state.savedAt = Date.now();
+  var json = JSON.stringify(state);
+  try { localStorage.setItem(STATE_KEY, json); } catch (e) {}
+  idbPut(STATE_KEY, json).catch(function () {});
+  if (window.caches) {
+    caches.open("mt-hirek-data").then(function (c) {
+      return c.put("/mt-hirek-state.json", new Response(json, { headers: { "Content-Type": "application/json" } }));
+    }).catch(function () {});
+  }
+}
+function saveSoon() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(saveState, 250);
+}
+function parseState(json) {
+  try {
+    var s = typeof json === "string" ? JSON.parse(json) : json;
+    if (s && typeof s === "object" && s.settings) return s;
+  } catch (e) {}
+  return null;
+}
+function loadState() {
+  var candidates = [];
+  try { candidates.push(parseState(localStorage.getItem(STATE_KEY))); } catch (e) {}
+  var jobs = [idbGet(STATE_KEY).then(parseState).catch(function () { return null; })];
+  if (window.caches) {
+    jobs.push(caches.open("mt-hirek-data").then(function (c) {
+      return c.match("/mt-hirek-state.json");
+    }).then(function (r) { return r ? r.text() : null; }).then(parseState).catch(function () { return null; }));
+  }
+  return Promise.all(jobs).then(function (rest) {
+    candidates = candidates.concat(rest).filter(Boolean);
+    candidates.sort(function (a, b) { return (b.savedAt || 0) - (a.savedAt || 0); });
+    if (candidates[0]) {
+      var s = candidates[0];
+      state.settings = Object.assign(state.settings, s.settings || {});
+      state.articles = Array.isArray(s.articles) ? s.articles : [];
+      state.seenIds = Array.isArray(s.seenIds) ? s.seenIds : [];
+      state.newIds = Array.isArray(s.newIds) ? s.newIds : [];
+      state.last = s.last || null;
+      state.body = s.body || null;
+      state.savedAt = s.savedAt || 0;
+    }
+    loaded = true;
+  });
+}
+
+/* ---------- beállítások ---------- */
+function applySettings() {
+  document.body.dataset.theme = state.settings.theme || "light";
+  document.documentElement.style.setProperty("--fs", state.settings.fs || 1);
+  $("fsVal").textContent = Math.round((state.settings.fs || 1) * 100) + "%";
+  var seg = $("themeSeg").querySelectorAll("button");
+  seg.forEach(function (b) { b.classList.toggle("on", b.dataset.theme === state.settings.theme); });
+  updateNotifyBtn();
+}
+function setFs(fs) {
+  state.settings.fs = Math.min(1.8, Math.max(0.7, Math.round(fs * 10) / 10));
+  applySettings();
+  saveState();
+}
+$("zoomIn").addEventListener("click", function () { setFs(state.settings.fs + 0.1); });
+$("zoomOut").addEventListener("click", function () { setFs(state.settings.fs - 0.1); });
+$("fsUp").addEventListener("click", function () { setFs(state.settings.fs + 0.1); });
+$("fsDown").addEventListener("click", function () { setFs(state.settings.fs - 0.1); });
+$("fsVal").addEventListener("click", function () { setFs(1); });
+$("themeSeg").addEventListener("click", function (e) {
+  var b = e.target.closest("button[data-theme]");
+  if (!b) return;
+  state.settings.theme = b.dataset.theme;
+  applySettings();
+  saveState();
+});
+$("settingsBtn").addEventListener("click", function () { $("settings").hidden = false; });
+$("closeSettings").addEventListener("click", function () { $("settings").hidden = true; });
+
+/* ---------- értesítés ---------- */
+function updateNotifyBtn() {
+  var btn = $("notifyBtn");
+  var on = !!state.settings.notify;
+  btn.textContent = on ? "Be" : "Ki";
+  btn.classList.toggle("on", on);
+  if (!("Notification" in window)) {
+    $("notifyNote").textContent = "Ez a böngésző nem tud értesítést.";
+  } else if (Notification.permission === "denied") {
+    $("notifyNote").textContent = "Az értesítés le van tiltva a böngészőben.";
+  } else {
+    $("notifyNote").textContent = "Csak megnyitáskor és frissítéskor jelez.";
+  }
+}
+$("notifyBtn").addEventListener("click", function () {
+  if (state.settings.notify) {
+    state.settings.notify = false;
+    applySettings();
+    saveState();
+    return;
+  }
+  if (!("Notification" in window)) { updateNotifyBtn(); return; }
+  Notification.requestPermission().then(function (p) {
+    state.settings.notify = p === "granted";
+    applySettings();
+    saveState();
+  }).catch(function () { updateNotifyBtn(); });
+});
+function notifyNew(items) {
+  if (!state.settings.notify || !("Notification" in window) || Notification.permission !== "granted") return;
+  var title = "Moscow Times Hírek";
+  var body = items.length === 1 ? items[0].title : items.length + " új hír";
+  var opts = { body: body, icon: "../../../reader/icons/icon-192.png", tag: "mt-hirek-uj" };
+  if (navigator.serviceWorker && navigator.serviceWorker.ready) {
+    navigator.serviceWorker.ready.then(function (reg) {
+      if (reg.showNotification) return reg.showNotification(title, opts);
+      new Notification(title, opts);
+    }).catch(function () { try { new Notification(title, opts); } catch (e) {} });
+  } else {
+    try { new Notification(title, opts); } catch (e) {}
+  }
+}
+
+/* ---------- hírek ---------- */
+function setStatus(t) { statusEl.textContent = t || ""; }
+function fmtDate(iso) {
+  var d = new Date(iso);
+  if (isNaN(d)) return "";
+  return d.toLocaleDateString("hu-HU", { year: "numeric", month: "long", day: "numeric" });
+}
+function mapItem(x) {
+  return {
+    id: x.guid || x.link,
+    title: (x.title || "").trim(),
+    url: x.link || "",
+    date: (x.pubDate || "").replace(" ", "T") + "Z",
+    tag: (x.categories && x.categories[0]) || "",
+    img: x.thumbnail || (x.enclosure && x.enclosure.link) || "",
+    html: x.content || x.description || ""
+  };
+}
+function fetchFeed() {
+  return fetch(FEED_URL, { cache: "no-store" }).then(function (r) {
+    if (!r.ok) throw new Error(r.status);
+    return r.json();
+  }).then(function (d) {
+    var items = (d.items || []).map(mapItem).filter(function (a) { return a.title && a.id; });
+    if (!items.length) throw new Error("üres");
+    return items.slice(0, 30);
+  });
+}
+function refreshNews() {
+  setStatus("Frissítés…");
+  return fetchFeed().then(function (items) {
+    var first = state.seenIds.length === 0;
+    var fresh = first ? [] : items.filter(function (a) { return state.seenIds.indexOf(a.id) < 0; });
+    state.articles = items;
+    if (first) {
+      state.seenIds = items.map(function (a) { return a.id; });
+      state.newIds = [];
+    } else if (fresh.length) {
+      state.newIds = fresh.map(function (a) { return a.id; }).concat(state.newIds.filter(function (id) {
+        return items.some(function (a) { return a.id === id; });
+      }));
+      state.seenIds = items.map(function (a) { return a.id; });
+      notifyNew(fresh);
+    }
+    saveState();
+    if (!currentId) renderList();
+    setStatus(fresh.length ? fresh.length + " új hír" : "Frissítve: " + new Date().toLocaleTimeString("hu-HU", { hour: "2-digit", minute: "2-digit" }));
+  }).catch(function () {
+    if (state.articles.length) {
+      if (!currentId) renderList();
+      setStatus("Nincs net — mentett hírek.");
+    } else {
+      setStatus("Nem sikerült betölteni a híreket.");
+    }
+  });
+}
+function renderList() {
+  listEl.innerHTML = "";
+  state.articles.forEach(function (a) {
+    var card = document.createElement("div");
+    card.className = "card";
+    if (a.img) {
+      var img = document.createElement("img");
+      img.className = "thumb";
+      img.loading = "lazy";
+      img.alt = "";
+      img.src = a.img;
+      card.appendChild(img);
+    }
+    var body = document.createElement("div");
+    body.className = "card-body";
+    var h = document.createElement("h2");
+    if (state.newIds.indexOf(a.id) >= 0) {
+      var b = document.createElement("span");
+      b.className = "badge";
+      b.textContent = "Új";
+      h.appendChild(b);
+    }
+    h.appendChild(document.createTextNode(a.title));
+    var meta = document.createElement("p");
+    meta.className = "meta";
+    meta.textContent = [fmtDate(a.date), a.tag].filter(Boolean).join(" · ");
+    body.appendChild(h);
+    body.appendChild(meta);
+    card.appendChild(body);
+    card.addEventListener("click", function () { openArticle(a.id, true); });
+    listEl.appendChild(card);
+  });
+}
+
+/* ---------- cikk ---------- */
+function sanitize(node) {
+  var kill = node.querySelectorAll("script,style,iframe,form,button,nav,svg,video,audio,object,embed,link,meta");
+  kill.forEach(function (el) { el.remove(); });
+  node.querySelectorAll("*").forEach(function (el) {
+    Array.prototype.slice.call(el.attributes).forEach(function (at) {
+      var n = at.name.toLowerCase();
+      if (n.indexOf("on") === 0 || n === "style" || n === "class" || n === "id") el.removeAttribute(at.name);
+    });
+    if (el.tagName === "A") {
+      var href = el.getAttribute("href") || "";
+      if (href.charAt(0) === "/") el.setAttribute("href", "https://ru.themoscowtimes.com" + href);
+      if (!/^https?:/i.test(el.getAttribute("href") || "")) el.removeAttribute("href");
+      el.setAttribute("target", "_blank");
+      el.setAttribute("rel", "noopener");
+    }
+    if (el.tagName === "IMG") {
+      var src = el.getAttribute("src") || el.getAttribute("data-src") || "";
+      if (src.charAt(0) === "/") src = "https://ru.themoscowtimes.com" + src;
+      if (/^https?:/i.test(src)) { el.setAttribute("src", src); el.setAttribute("loading", "lazy"); }
+      else el.remove();
+    }
+  });
+  return node.innerHTML;
+}
+function fetchBody(a) {
+  if (!a.html) return Promise.reject(new Error("nincs szöveg"));
+  var doc = new DOMParser().parseFromString("<div>" + a.html + "</div>", "text/html");
+  var el = doc.body.firstChild;
+  if (!el || !el.textContent.trim()) return Promise.reject(new Error("nincs szöveg"));
+  return Promise.resolve(sanitize(el.cloneNode(true)));
+}
+function openArticle(id, save) {
+  var a = state.articles.filter(function (x) { return x.id === id; })[0];
+  if (!a) return;
+  currentId = id;
+  $("backBtn").hidden = false;
+  listEl.hidden = true;
+  $("article").hidden = false;
+  $("artTitle").textContent = a.title;
+  $("artMeta").textContent = [fmtDate(a.date), a.tag].filter(Boolean).join(" · ");
+  var img = $("artImg");
+  if (a.img) { img.src = a.img; img.hidden = false; } else img.hidden = true;
+  $("artLink").href = a.url;
+  state.newIds = state.newIds.filter(function (x) { return x !== id; });
+  if (save) {
+    state.last = { id: id, view: "article", scroll: 0 };
+    saveState();
+  }
+  var restoreScroll = (state.last && state.last.id === id) ? (state.last.scroll || 0) : 0;
+  if (state.body && state.body.id === id && state.body.html) {
+    $("artBody").innerHTML = state.body.html;
+    mainEl.scrollTop = restoreScroll;
+    return;
+  }
+  $("artBody").innerHTML = "<p>Betöltés…</p>";
+  mainEl.scrollTop = 0;
+  fetchBody(a).then(function (html) {
+    if (currentId !== id) return;
+    $("artBody").innerHTML = html;
+    state.body = { id: id, html: html.length < 400000 ? html : "" };
+    saveState();
+    mainEl.scrollTop = restoreScroll;
+  }).catch(function () {
+    if (currentId !== id) return;
+    $("artBody").innerHTML = "<p>Nincs net — a cikk szövege nem töltődött be.</p>";
+  });
+}
+function closeArticle() {
+  currentId = null;
+  $("backBtn").hidden = true;
+  $("article").hidden = true;
+  listEl.hidden = false;
+  state.last = { id: null, view: "list", scroll: 0 };
+  saveState();
+  renderList();
+  mainEl.scrollTop = 0;
+}
+$("backBtn").addEventListener("click", closeArticle);
+$("refreshBtn").addEventListener("click", refreshNews);
+mainEl.addEventListener("scroll", function () {
+  if (currentId && state.last && state.last.view === "article") {
+    state.last.scroll = mainEl.scrollTop;
+    saveSoon();
+  }
+}, { passive: true });
+
+/* ---------- lehúzós frissítés ---------- */
+(function () {
+  var startY = null, pulling = false;
+  var ptr = $("ptr");
+  mainEl.addEventListener("touchstart", function (e) {
+    startY = mainEl.scrollTop <= 0 ? e.touches[0].clientY : null;
+    pulling = false;
+  }, { passive: true });
+  mainEl.addEventListener("touchmove", function (e) {
+    if (startY === null) return;
+    var dy = e.touches[0].clientY - startY;
+    if (dy > 10 && mainEl.scrollTop <= 0) {
+      e.preventDefault();
+      pulling = dy > 70;
+      ptr.style.height = Math.min(dy, 90) + "px";
+      ptr.textContent = pulling ? "Engedd el" : "Frissítés";
+    }
+  }, { passive: false });
+  mainEl.addEventListener("touchend", function () {
+    ptr.style.height = "0";
+    if (pulling) refreshNews();
+    startY = null;
+    pulling = false;
+  }, { passive: true });
+})();
+
+/* ---------- telepítés ---------- */
+var deferredPrompt = null;
+window.addEventListener("beforeinstallprompt", function (e) {
+  e.preventDefault();
+  deferredPrompt = e;
+  $("installBtn").hidden = false;
+});
+$("installBtn").addEventListener("click", function () {
+  if (deferredPrompt) {
+    deferredPrompt.prompt();
+    deferredPrompt = null;
+    $("installBtn").hidden = true;
+  }
+});
+if (/iphone|ipad/i.test(navigator.userAgent) && !window.navigator.standalone) {
+  var ib = $("installBtn");
+  ib.hidden = false;
+  ib.addEventListener("click", function () { setStatus("Megosztás → Főképernyőhöz adás"); });
+}
+if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
+  navigator.serviceWorker.register("./sw.js").catch(function () {});
+}
+
+/* ---------- indulás ---------- */
+loadState().then(function () {
+  applySettings();
+  if (state.articles.length) renderList();
+  if (state.last && state.last.view === "article" && state.last.id &&
+      state.articles.some(function (a) { return a.id === state.last.id; })) {
+    openArticle(state.last.id, false);
+  }
+  refreshNews();
+});
+</script>
+</body>
+</html>
