@@ -1,4 +1,4 @@
-const cacheName = "gsm-hirek-4fc00937b4eb375d-v2";
+const cacheName = "gsm-hirek-4fc00937b4eb375d-v3";
 const files = ["./sample1.html", "./sample1.webmanifest", "./icon.svg"];
 
 self.addEventListener("install", event => {

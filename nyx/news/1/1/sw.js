@@ -1,4 +1,4 @@
-const cacheName = "mit-hirek-d598b36997aa1679-v4";
+const cacheName = "mit-hirek-d598b36997aa1679-v5";
 const files = ["./sample1.html", "./sample1.webmanifest", "./icon.svg"];
 
 self.addEventListener("install", event => {

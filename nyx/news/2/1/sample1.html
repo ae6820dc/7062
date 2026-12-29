@@ -297,7 +297,7 @@ function mapItem(x) {
     img: x.ThumbnailUrl || ""
   };
 }
-function fetchFeed() {
+function fetchFeedOnce() {
   return fetch(FEED_URL, { cache: "no-store" }).then(function (r) {
     if (!r.ok) throw new Error(r.status);
     return r.json();
@@ -310,6 +310,14 @@ function fetchFeed() {
     var items = (d.value || []).map(mapItem).filter(function (a) { return a.title && a.id; });
     if (!items.length) throw new Error("üres");
     return items.slice(0, 30);
+  });
+}
+function fetchFeed(attempt) {
+  attempt = attempt || 1;
+  return fetchFeedOnce().catch(function (err) {
+    if (attempt >= 3) throw err;
+    return new Promise(function (resolve) { setTimeout(resolve, attempt === 1 ? 1000 : 2500); })
+      .then(function () { return fetchFeed(attempt + 1); });
   });
 }
 function refreshNews() {
