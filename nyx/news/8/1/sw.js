@@ -1,4 +1,4 @@
-const cacheName = "science-hirek-1819f6cbad7c08f7-v1";
+const cacheName = "science-hirek-1819f6cbad7c08f7-v2";
 const files = ["./sample1.html", "./sample1.webmanifest", "./icon.svg"];
 
 self.addEventListener("install", event => {
