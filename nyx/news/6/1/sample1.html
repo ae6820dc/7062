@@ -113,8 +113,9 @@
 
 <script>
 "use strict";
-var FEED_URL = "https://api.rss2json.com/v1/api.json?rss_url=https%3A%2F%2Fnews.google.com%2Frss%2Fsearch%3Fq%3Dsite%253Aalhadath.net%26hl%3Dar%26gl%3DSA%26ceid%3DSA%3Aar&count=30";
-var RSS_URL = "https://news.google.com/rss/search?q=site%3Aalhadath.net&hl=ar&gl=SA&ceid=SA:ar";
+var API_URL = "https://openapi.alarabiya.net/v1/articles/bySection/position/all/0/30/alhadath";
+var FEED_URL = "https://api.rss2json.com/v1/api.json?rss_url=https%3A%2F%2Fnews.google.com%2Frss%2Fsearch%3Fq%3Dsite%253Aalhadath.net%252Bwhen%253A2d%26hl%3Dar%26gl%3DSA%26ceid%3DSA%3Aar&count=30";
+var RSS_URL = "https://news.google.com/rss/search?q=site%3Aalhadath.net+when%3A2d&hl=ar&gl=SA&ceid=SA:ar";
 var STATE_KEY = "alhadath-hirek-state-v1";
 var $ = function (id) { return document.getElementById(id); };
 var mainEl = $("main"), listEl = $("list"), statusEl = $("status");
@@ -309,13 +310,14 @@ function mapItem(x) {
     html: html
   };
 }
-function fetchTimeout(url, ms) {
-  if (typeof AbortController === "undefined") return fetch(url);
-  var c = new AbortController();
-  var t = setTimeout(function () { c.abort(); }, ms);
-  return fetch(url, { signal: c.signal }).then(function (r) {
-    clearTimeout(t); return r;
-  }, function (e) { clearTimeout(t); throw e; });
+function fetchRaw(url, ms, kind) {
+  var c = typeof AbortController !== "undefined" ? new AbortController() : null;
+  var t = c ? setTimeout(function () { c.abort(); }, ms) : null;
+  function done() { if (t) clearTimeout(t); }
+  return fetch(url, c ? { signal: c.signal } : undefined).then(function (r) {
+    if (!r.ok) { done(); throw new Error(r.status); }
+    return r[kind]();
+  }).then(function (v) { done(); return v; }, function (e) { done(); throw e; });
 }
 function sortItems(items) {
   var seen = {}, out = [];
@@ -327,10 +329,7 @@ function sortItems(items) {
   return out.slice(0, 30);
 }
 function fetchRss2Json() {
-  return fetchTimeout(FEED_URL, 9000).then(function (r) {
-    if (!r.ok) throw new Error(r.status);
-    return r.json();
-  }).then(function (d) {
+  return fetchRaw(FEED_URL, 9000, "json").then(function (d) {
     if (d.status && d.status !== "ok") throw new Error(d.status);
     var items = (d.items || []).map(mapItem).filter(function (a) { return a.title && a.id; });
     if (!items.length) throw new Error("üres");
@@ -396,19 +395,61 @@ function parseFeedXml(text) {
   return sortItems(items);
 }
 function fetchXml(url, ms) {
-  return fetchTimeout(url, ms || 10000).then(function (r) {
-    if (!r.ok) throw new Error(r.status);
-    return r.text();
-  }).then(parseFeedXml);
+  return fetchRaw(url, ms || 10000, "text").then(parseFeedXml);
+}
+function escHtml(t) {
+  return String(t || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+function apiBodyHtml(it) {
+  var out = [];
+  if (it.subtitle) out.push("<p><strong>" + escHtml(it.subtitle) + "</strong></p>");
+  (it.body || []).forEach(function (b) {
+    if (!b) return;
+    if (b.type === "text" && b.text) out.push("<p>" + escHtml(b.text) + "</p>");
+    else if (b.type === "inlineTitle" && b.text) out.push("<h3>" + escHtml(b.text) + "</h3>");
+    else if (b.type === "a" && b.text && /^https?:/i.test(b.url || "")) {
+      out.push('<p><a href="' + escHtml(b.url) + '">' + escHtml(b.text) + "</a></p>");
+    } else if (b.type === "image-paragraph" && b.images && b.images[0] && /^https?:/i.test(b.images[0].url || "")) {
+      out.push('<img src="' + escHtml(b.images[0].url) + '" alt="">');
+    }
+  });
+  return out.join("");
+}
+function mapApiItem(it) {
+  var img = "", imgSmall = "";
+  var im = (it.images || [])[0];
+  if (im) {
+    imgSmall = im.url || "";
+    img = imgSmall;
+    (im.imageUrls || []).forEach(function (u) { if (u.ratio === "16x9" && u.url) img = u.url; });
+  }
+  return {
+    id: it.uuid || it.canonicalUrl,
+    title: (it.title || "").trim(),
+    url: it.canonicalUrl || "https://www.alhadath.net/",
+    date: it.publishedDate || it.updatedDate || "",
+    tag: (it.mainSection && it.mainSection.title) || "الحدث",
+    img: img,
+    imgSmall: imgSmall,
+    html: apiBodyHtml(it)
+  };
+}
+function fetchApi(url) {
+  return fetchRaw(url, 20000, "json").then(function (d) {
+    var items = (d.items || []).map(mapApiItem).filter(function (a) { return a.title && a.id; });
+    if (!items.length) throw new Error("üres");
+    return sortItems(items);
+  });
 }
 function fetchFeed() {
   var enc = encodeURIComponent(RSS_URL);
+  var encApi = encodeURIComponent(API_URL);
   var sources = [
+    function () { return fetchApi(API_URL); },
+    function () { return fetchApi("https://corsproxy.site/?url=" + encApi); },
     function () { return fetchXml("https://corsproxy.site/?url=" + enc, 15000); },
     function () { return fetchRss2Json(); },
-    function () { return fetchXml("https://api.allorigins.win/raw?url=" + enc, 9000); },
-    function () { return fetchXml("https://corsproxy.site/?url=" + enc, 15000); },
-    function () { return fetchXml(RSS_URL, 7000); }
+    function () { return fetchApi(API_URL); }
   ];
   var i = 0;
   function next(err) {
