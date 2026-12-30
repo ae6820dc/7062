@@ -21,7 +21,7 @@ partial class Desktop
         Size=new Size(650,600);
         var w=Controls.OfType<WebView2>().Single().CoreWebView2;
         if(!restart){
-            await WaitFor(async ()=>await w.ExecuteScriptAsync("!!document.getElementById('demoBtn')")=="true");
+            await WaitFor(async ()=>await w.ExecuteScriptAsync("document.readyState==='complete' && typeof opening==='boolean' && !opening && !!document.getElementById('demoBtn')")=="true");
             await w.ExecuteScriptAsync("document.getElementById('demoBtn').click()");
             await WaitFor(async ()=>await w.ExecuteScriptAsync("!!book && !opening")=="true");
             await w.ExecuteScriptAsync("document.getElementById('nextBtn').click()");
