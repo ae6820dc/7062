@@ -27,6 +27,22 @@ partial class Desktop
             await w.ExecuteScriptAsync("document.getElementById('nextBtn').click()");
         }
         await WaitFor(async ()=>await w.ExecuteScriptAsync("!!book && currentChapter===1")=="true");
+        await WaitFor(async ()=>await w.ExecuteScriptAsync("!opening && !rendering && !!edition")=="true");
+        if (!restart) {
+            var probe = """
+                (() => {
+                    const original = contentEl;
+                    try {
+                        contentEl = document.createElement('div');
+                        contentEl.innerHTML = '<p lang="zh">我喜欢读书。</p><p lang="ar">مرحبا بالعالم</p>';
+                        return indexWords().map(w => wordRange(w).toString()).join('|') === '我|喜欢|读书|مرحبا|بالعالم';
+                    } finally { contentEl = original; }
+                })()
+                """;
+            if (await w.ExecuteScriptAsync(probe) != "true") throw new Exception("Word boundaries");
+            await w.ExecuteScriptAsync("play.click(); play.click();");
+        }
+        await WaitFor(async ()=>await w.ExecuteScriptAsync("wordIndex===0 && !session && CSS.highlights.has('news-reading-fragment')")=="true");
         await Task.Delay(1500);
 
     }
