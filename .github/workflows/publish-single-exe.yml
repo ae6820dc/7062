@@ -1,0 +1,115 @@
+name: Publish NyxReader single-file executables
+on:
+  push:
+    branches: ['publish-portable-1.1.4.0']
+    paths: ['.github/workflows/publish-single-exe.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: nyxreader-single-file-release
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: windows-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: nyxreader-windows-v1.1.4.0
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 9bd185f0b372199cfa0e329985841275f5b09202
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Build both single-file executables
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $project=Join-Path $env:GITHUB_WORKSPACE 'nyx/reader/windows/1/1/Desktop.csproj'
+          foreach ($arch in @('x64','arm64')) {
+            $out=Join-Path $env:RUNNER_TEMP "single-$arch"
+            dotnet publish $project -c Release -r "win-$arch" --self-contained true -p:PublishSingleFile=true -p:IncludeAllContentForSelfExtract=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=embedded -p:Version=1.1.4.0 -o $out
+            if ($LASTEXITCODE -ne 0) {throw "Publish failed for $arch"}
+            $files=@(Get-ChildItem $out -File -Recurse)
+            if ($files.Count -ne 1 -or $files[0].Name -ne 'Desktop.exe') {throw ("Unexpected output: " + ($files.FullName -join ', '))}
+            Copy-Item $files[0].FullName "NyxReader-$arch.exe"
+          }
+      - name: Validate native executable architecture
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import pathlib, struct
+          for arch, machine in [("x64",0x8664),("arm64",0xaa64)]:
+              exe=pathlib.Path(f"NyxReader-{arch}.exe")
+              with exe.open("rb") as f:
+                  assert f.read(2)==b"MZ"
+                  f.seek(0x3c)
+                  pe=struct.unpack("<I",f.read(4))[0]
+                  f.seek(pe)
+                  assert f.read(4)==b"PE\x00\x00"
+                  assert struct.unpack("<H",f.read(2))[0]==machine
+              print(f"Verified {exe}: {exe.stat().st_size} bytes")
+          PY
+      - name: Test x64 EXE in an empty directory
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $folder=Join-Path $env:RUNNER_TEMP 'single-file-smoke'
+          New-Item -ItemType Directory -Path $folder | Out-Null
+          Copy-Item 'NyxReader-x64.exe' $folder
+          $env:DOTNET_BUNDLE_EXTRACT_BASE_DIR=Join-Path $env:RUNNER_TEMP 'nyxreader-bundle-test'
+          $p=Start-Process -FilePath (Join-Path $folder 'NyxReader-x64.exe') -WorkingDirectory $folder -PassThru
+          try {
+            $deadline=(Get-Date).AddSeconds(90)
+            do {
+              Start-Sleep -Seconds 2
+              $p.Refresh()
+              if ($p.HasExited) {throw "Application exited: $($p.ExitCode)"}
+              $edge=Test-Path (Join-Path $env:LOCALAPPDATA 'CD8000FE/dd2cbb9b09cc1a00/4428ae72df291886/Edge')
+            } while (($p.MainWindowHandle -eq 0 -or !$edge) -and (Get-Date) -lt $deadline)
+            if ($p.MainWindowHandle -eq 0 -or !$edge) {throw 'Main window or reader profile unavailable'}
+            Add-Type -AssemblyName UIAutomationClient
+            Add-Type -AssemblyName UIAutomationTypes
+            $window=[System.Windows.Automation.AutomationElement]::FromHandle($p.MainWindowHandle)
+            if ($window.Current.Name -ne 'Nyx Reader' -or $window.Current.ClassName -eq '#32770') {throw "Unexpected window: $($window.Current.Name) / $($window.Current.ClassName)"}
+            foreach ($name in @('app.ico','sample1.html','WebView2Loader.dll')) {
+              if (!(Get-ChildItem $env:DOTNET_BUNDLE_EXTRACT_BASE_DIR -Recurse -File -Filter $name)) {throw "Bundled file missing: $name"}
+            }
+            Write-Host "Single EXE started with WebView2 profile and bundled reader assets"
+          } finally {
+            if (!$p.HasExited) {Stop-Process -Id $p.Id -Force}
+          }
+      - name: Test reading and progress restoration with bundled x64 assets
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $project=Join-Path $env:GITHUB_WORKSPACE 'nyx/reader/windows/1/1/Desktop.csproj'
+          $out=Join-Path $env:RUNNER_TEMP 'reader-check'
+          dotnet publish $project -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeAllContentForSelfExtract=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=embedded -p:StartupObject=WindowsCheck -o $out
+          if ($LASTEXITCODE -ne 0) {throw 'Test executable build failed'}
+          $env:DOTNET_BUNDLE_EXTRACT_BASE_DIR=Join-Path $env:RUNNER_TEMP 'reader-check-bundle'
+          foreach ($mode in @('fresh','restore')) {
+            $p=Start-Process -FilePath (Join-Path $out 'Desktop.exe') -ArgumentList $mode -WorkingDirectory $out -PassThru
+            if (!$p.WaitForExit(90000)) {Stop-Process -Id $p.Id -Force; throw "Reader check timed out: $mode"}
+            if ($p.ExitCode -ne 0) {throw "Reader check failed: $mode"}
+            Write-Host "PASS single-file reader $mode"
+          }
+      - name: Upload single-file EXEs to existing release
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha256sum NyxReader-x64.exe NyxReader-arm64.exe > SHA256SUMS-exe.txt
+          gh release upload "$TAG" NyxReader-x64.exe NyxReader-arm64.exe SHA256SUMS-exe.txt
+      - name: Verify public download links
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir verified
+          for arch in x64 arm64; do
+            curl --fail --silent --show-error --location --retry 3 "https://github.com/$GH_REPO/releases/download/$TAG/NyxReader-$arch.exe" -o "verified/NyxReader-$arch.exe"
+          done
+          cd verified
+          sha256sum --check ../SHA256SUMS-exe.txt
