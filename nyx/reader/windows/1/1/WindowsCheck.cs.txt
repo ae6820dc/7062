@@ -1,0 +1,56 @@
+using Microsoft.Web.WebView2.WinForms;
+
+partial class Desktop
+{
+    internal static async Task WaitFor(Func<Task<bool>> condition)
+    {
+        for(int i=0;i<150;i++){
+            if(await condition())return;
+            await Task.Delay(100);
+        }
+        throw new TimeoutException("WebView2 state not reached");
+    }
+
+    internal async Task Verify(bool restart)
+    {
+        await WaitFor(()=>Task.FromResult(initialized));
+        Shortcut(Keys.F11);
+        if(!full)throw new Exception("F11");
+        Shortcut(Keys.Escape);
+        if(full)throw new Exception("Escape");
+        Size=new Size(650,600);
+        var w=Controls.OfType<WebView2>().Single().CoreWebView2;
+        if(!restart){
+            await WaitFor(async ()=>await w.ExecuteScriptAsync("!!document.getElementById('demoBtn')")=="true");
+            await w.ExecuteScriptAsync("document.getElementById('demoBtn').click()");
+            await WaitFor(async ()=>await w.ExecuteScriptAsync("!!book && !opening")=="true");
+            await w.ExecuteScriptAsync("document.getElementById('nextBtn').click()");
+        }
+        await WaitFor(async ()=>await w.ExecuteScriptAsync("!!book && currentChapter===1")=="true");
+        await Task.Delay(1500);
+
+    }
+}
+
+class WindowsCheck
+{
+    [STAThread]
+    static int Main(string[] args)
+    {
+        ApplicationConfiguration.Initialize();
+        var result=1;
+        using var form=new Desktop();
+        form.Shown+=async (_,_)=>{
+            try
+            {
+                await form.Verify(args[0]=="restore");
+                Console.WriteLine($"PASS Windows WebView2 {args[0]}");
+                result=0;
+            }
+            catch(Exception e){Console.Error.WriteLine(e);}
+            finally{form.Close();}
+        };
+        Application.Run(form);
+        return result;
+    }
+}
