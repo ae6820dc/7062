@@ -1,0 +1,38 @@
+name: NyxReader Windows
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "nyx/reader/windows/**"
+      - "nyx/reader/1/1/**"
+      - "nyx/reader/icons/**"
+      - ".github/workflows/windows-nyxreader.yml"
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: windows-2022
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x64, arm64]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            nyx/reader/windows
+            nyx/reader/1/1
+            nyx/reader/icons
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - shell: pwsh
+        env:
+          STORE_NAME: ${{ vars.STORE_NAME }}
+          STORE_PUBLISHER: ${{ vars.STORE_PUBLISHER }}
+        run: ./nyx/reader/windows/1/1/build.ps1 -Arch ${{ matrix.arch }} -Version "1.1.${{ github.run_number }}.0"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NyxReader-${{ matrix.arch }}
+          path: nyx/reader/windows/1/1/out/*.msix
+          if-no-files-found: error
