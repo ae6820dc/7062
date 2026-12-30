@@ -28398,6 +28398,7 @@ function* boundaries(text, lang) {
   for (const m of text.matchAll(fallback)) if (/[\p{L}\p{N}]/u.test(m[0])) yield {index:m.index, segment:m[0]};
 }
 const languages = {
+  la:'Latin',
   hu:'Magyar', en:'Angol', 'zh-CN':'Kínai (egyszerűsített)', 'zh-TW':'Kínai (hagyományos)',
   ja:'Japán', ko:'Koreai', th:'Thai', lo:'Lao', km:'Khmer', my:'Burmai', ar:'Arab',
   he:'Héber', fa:'Perzsa', ur:'Urdu', hi:'Hindi', bn:'Bengáli', ru:'Orosz', de:'Német',
@@ -28406,6 +28407,7 @@ const languages = {
 };
 // Az oszlopok azonos fogalmakat jelölnek. Csak teljes egyezést használunk.
 const glossary = {
+  la:'aqua liber sol luna felis canis domus panis lac schola',
   hu:'víz könyv nap hold macska kutya ház kenyér tej iskola',
   en:'water book sun moon cat dog house bread milk school',
   'zh-CN':'水 书 太阳 月亮 猫 狗 房子 面包 牛奶 学校',
@@ -28434,6 +28436,146 @@ function localTerm(word, from, to) {
 }
 function pairKey(from, to) {
   return (from === 'hu' && to === 'en') || (from === 'en' && to === 'hu') ? from : from + '|' + to;
+}
+// Latin címszó és elfogadott alakok | magyar | angol.
+// A ragozási mintákat csak az itt megadott tövekre alkalmazzuk.
+const latinEndings = {
+  a:'a ae am arum is as',
+  us:'us e i o um orum is os',
+  um:'um i o a orum is',
+  third:'is i em e es um ibus',
+  neuter:'is i e a um ibus'
+};
+const latinEntries = `aqua a:aqu|víz|water
+liber libri libro librum librorum libris libros|könyv|book
+liber libera liberum liberi liberas liberos|szabad|free
+sol third:sol|nap|sun
+luna a:lun|hold|moon
+felis felem feles felium felibus|macska|cat
+canis third:can|kutya|dog
+domus domum domui domo domos domuum domorum domibus domi|ház|house
+panis panem pane pani panes panium panibus|kenyér|bread
+lac lactis lacti lacte|tej|milk
+schola a:schol|iskola|school
+bibliotheca a:bibliothec|könyvtár|library
+amicus us:amic|barát|friend
+amica a:amic|barátnő|female friend
+amicitia a:amiciti|barátság|friendship
+vita a:vit|élet|life
+via a:vi|út|road
+terra a:terr|föld|earth
+lingua a:lingu|nyelv|language
+puella a:puell|lány|girl
+femina a:femin|nő|woman
+rosa a:ros|rózsa|rose
+porta a:port|kapu|gate
+insula a:insul|sziget|island
+silva a:silv|erdő|forest
+stella a:stell|csillag|star
+patria a:patri|haza|homeland
+hora a:hor|óra|hour
+historia a:histori|történelem|history
+fortuna a:fortun|szerencse|fortune
+gloria a:glori|dicsőség|glory
+sapientia a:sapienti|bölcsesség|wisdom
+natura a:natur|természet|nature
+alea a:ale|dobókocka|die
+Roma a:rom|Róma|Rome
+servus us:serv|rabszolga|slave
+dominus us:domin|úr|lord
+equus us:equ|ló|horse
+annus us:ann|év|year
+mundus us:mund|világ|world
+populus us:popul|nép|people
+lupus us:lup|farkas|wolf
+puer pueri puero puerum puerorum pueris pueros|fiú|boy
+magister magistri magistro magistrum magistrorum magistris magistros|tanár|teacher
+discipulus us:discipul|tanuló|student
+bellum um:bell|háború|war
+verbum um:verb|szó|word
+caelum um:cael|ég|sky
+donum um:don|ajándék|gift
+templum um:templ|templom|temple
+vinum um:vin|bor|wine
+oppidum um:oppid|város|town
+regnum um:regn|királyság|kingdom
+rex third:reg|király|king
+homo third:homin|ember|human
+pater third:patr|apa|father
+mater third:matr|anya|mother
+frater third:fratr|fivér|brother
+soror third:soror|nővér|sister
+amor third:amor|szerelem|love
+pax third:pac|béke|peace
+lux third:luc|fény|light
+lex third:leg|törvény|law
+vox third:voc|hang|voice
+veritas third:veritat|igazság|truth
+libertas third:libertat|szabadság|freedom
+urbs urbis urbi urbem urbe urbes urbium urbibus|város|city
+nox noctis nocti noctem nocte noctes noctium noctibus|éjszaka|night
+mors mortis morti mortem morte mortes mortium mortibus|halál|death
+tempus neuter:tempor|idő|time
+cor cordis cordi corde corda cordium cordibus|szív|heart
+corpus neuter:corpor|test|body
+nomen neuter:nomin|név|name
+flumen neuter:flumin|folyó|river
+mare maris mari maria marium maribus|tenger|sea
+dies diei diem die dierum diebus|nap|day
+res rei rem re rerum rebus|dolog|thing
+sum es est sumus estis sunt esse eram eras erat eramus eratis erant fui fuisti fuit fuimus fuistis fuerunt ero eris erit erimus eritis erunt|lenni|be
+amo amas amat amamus amatis amant amare amavi amavit|szeretni|love
+lego legis legit legimus legitis legunt legere legi legebat|olvasni|read
+scribo scribis scribit scribimus scribitis scribunt scribere scripsi scripsit|írni|write
+video vides videt videmus videtis vident videre vidi vidit|látni|see
+venio venis venit venimus venitis veniunt venire veni|jönni|come
+vinco vincis vincit vincimus vincitis vincunt vincere vici vicit|győzni|win
+dico dicis dicit dicimus dicitis dicunt dicere dixi dixit|mondani|say
+facio facis facit facimus facitis faciunt facere feci fecit|tenni|do
+habeo habes habet habemus habetis habent habere habui habuit|birtokolni|have
+carpo carpis carpit carpunt carpere carpe|leszakítani; megragadni|pluck; seize
+iacio iacere iactus iacta iactum|dobni|throw
+vivo vivis vivit vivimus vivitis vivunt vivere|élni|live
+do das dat damus datis dant dare dedi dedit|adni|give
+et|és|and
+non|nem|not
+sed|de|but
+cum|-val; -vel; amikor|with; when
+semper|mindig|always
+nunc|most|now
+hodie|ma|today`;
+function latinKey(text) {
+  return text.toLowerCase().normalize('NFD').replace(/[\u0304\u0306]/g,'')
+    .replace(/æ/g,'ae').replace(/œ/g,'oe').normalize('NFC');
+}
+const latinIndex = {la:new Map(), hu:new Map(), en:new Map()};
+for (const row of latinEntries.split('\n')) {
+  const [forms,hu,en] = row.split('|');
+  const entry = {la:forms.split(' ')[0],hu,en};
+  function add(lang, key) {
+    const index = latinIndex[lang];
+    if (!index.has(key)) index.set(key,new Set());
+    index.get(key).add(entry);
+  }
+  for (const form of forms.split(' ')) {
+    const [type,stem] = form.split(':');
+    if (stem) {
+      for (const ending of latinEndings[type].split(' ')) add('la',stem + ending);
+    } else add('la',latinKey(form));
+  }
+  for (const lang of ['hu','en']) {
+    for (const sense of entry[lang].split('; ')) add(lang,keyFor(sense,lang));
+  }
+}
+function latinLookup(word, from, to) {
+  if (from !== 'la' && to !== 'la') return [];
+  const entries = latinIndex[from]?.get(from === 'la' ? latinKey(word) : word);
+  const hits = [];
+  for (const entry of entries || []) {
+    const senses = entry[to] || localTerm(latinKey(entry.la),'la',to);
+    if (senses) hits.push({dir:pairKey(from,to), head:entry[from].split('; ')[0], senses});
+  }
+  return hits;
 }
 function sourceLanguage(node, text) {
   if (settings.source) return settings.source;
@@ -29767,7 +29909,7 @@ readerEl.addEventListener('touchend', function (e) {
   var candidate = false, pulling = false, armed = false, refreshing = false;
 
   if (performance.getEntriesByType('navigation')[0]?.type === 'reload') {
-    ptrText.textContent = 'Többnyelvű fordítás · nyelvcsere';
+    ptrText.textContent = 'Latin fordítás · helyi szótár';
     ptrEl.style.opacity = '1';
     ptrEl.style.transform = 'translate(-50%, 6px)';
     setTimeout(() => { if (!pulling && !refreshing) hide(); }, 3200);
@@ -29805,7 +29947,7 @@ readerEl.addEventListener('touchend', function (e) {
     ptrEl.style.opacity = '1';
     ptrEl.style.transform = 'translate(-50%, 6px)';
     ptrIcon.style.transform = '';
-    ptrText.textContent = 'Frissítés · többnyelvű fordítás';
+    ptrText.textContent = 'Frissítés · latin szótár';
     saveSettings();
     var flushed = Promise.resolve();
     try { flushed = Promise.resolve(save()); } catch (e) { /* mentés nélkül is frissít */ }
@@ -30472,6 +30614,7 @@ async function dictTap(event) {
       results = dictLookup(word, hit.prev, hit.next, auto ? '' : from);
     }
   }
+  if (!results.length) results = latinLookup(word, from, to);
   const term = localTerm(word, from, to);
   if (!results.length && term) results.push({dir:pair, head:word, senses:term});
   const learned = learnedLookup(word, auto ? ['hu','en'] : [pair])
