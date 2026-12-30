@@ -9,8 +9,8 @@
 <link rel="icon" type="image/png" sizes="192x192" href="../../icons/icon-192.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Könyvolvasó">
-<title>Könyvolvasó</title>
+<meta name="apple-mobile-web-app-title" content="EPUB-fordító">
+<title>EPUB-fordító</title>
 <style>
   * { box-sizing: border-box; }
   html, body { height: 100%; }
@@ -98,7 +98,7 @@
   #content ul, #content ol { margin: 0 0 1em; padding-left: 1.5em; }
   #content li { margin-bottom: .35em; }
   #content table { max-width: 100%; border-collapse: collapse; font-size: .88em; margin: 1em 0; }
-  #content th, #content td { border: 1px solid var(--border); padding: .35em .55em; text-align: left; }
+  #content th, #content td { border: 1px solid var(--border); padding: .35em .55em; text-align: start; }
   #content pre { white-space: pre-wrap; font-size: .85em; background: var(--hover); padding: .8em 1em; border-radius: 8px; }
   #content hr { border: 0; border-top: 1px solid var(--border); margin: 2em 4em; }
   #content mark.hl { background: var(--mark); color: inherit; border-radius: 2px; padding: 0 1px; }
@@ -323,13 +323,10 @@
     flex: none; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: none;
     color: var(--accent); border: 1px solid var(--border); border-radius: 999px; padding: 2px 8px;
   }
-  .speak-btn {
-    flex: none; display: inline-flex; align-items: center; gap: 5px; min-height: 36px;
-    border: 1px solid var(--border); background: transparent; color: var(--ink);
-    border-radius: 999px; padding: 5px 12px; font-size: 13.5px; font-weight: 600;
-  }
-  .speak-btn:hover { background: var(--hover); }
-  .speak-btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+  .pair { display:grid; gap:8px; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); align-items:end; }
+  .pair select, .pair button { width:100%; min-height:40px; font:inherit; color:inherit; background:var(--bar); border:1px solid var(--border); border-radius:8px; }
+  .pair button:disabled { opacity:.4; }
+  #dictWord, .dict-senses { overflow-wrap:anywhere; }
   .install-row { margin-top: 18px; display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; }
   .install-row .hint { font-size: 13.5px; color: var(--muted); }
   .install-btn {
@@ -383,8 +380,8 @@
         <div class="start-icon">
           <svg viewBox="0 0 24 24"><path d="M12 6c-1.5-1.6-3.8-2.4-7-2.4v14.8c3.2 0 5.5.8 7 2.4 1.5-1.6 3.8-2.4 7-2.4V3.6c-3.2 0-5.5.8-7 2.4z"/><path d="M12 6v14.8"/></svg>
         </div>
-        <h1>Mit olvassunk?</h1>
-        <p>EPUB-olvasó magyar–angol szótárral.<br>Olvasás közben koppints egy szóra.</p>
+        <h1>Mit fordítsunk?</h1>
+        <p>Koppints egy szóra az EPUB-ban.<br>A nyelvpárt a beállításokban választhatod ki.</p>
         <button class="btn-primary" id="startOpenBtn">
           <svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
           EPUB megnyitása
@@ -484,6 +481,12 @@
     </div>
   </div>
   <div class="setting">
+    <div class="pair">
+      <label>Forrás<select id="source"><option value="">Automatikus</option></select></label>
+      <button id="swap" aria-label="Nyelvek felcserélése">⇄</button>
+      <label>Cél<select id="target"><option value="">Alapértelmezett</option></select></label>
+    </div>
+    <p class="email-note">Alapértelmezésben magyarból angolra, más nyelvről magyarra. Online módban a hiányzó szót a MyMemory kapja meg.</p>
     <div class="setting-label"><span>Online kiegészítés</span></div>
     <div class="segmented" id="onlineSeg">
       <button data-online-value="on">Be</button>
@@ -511,7 +514,7 @@
 
 <section id="dictCard" hidden aria-live="polite" aria-label="Szótár">
   <div class="dict-head">
-    <div class="dict-word" id="dictWord"></div>
+    <div class="dict-word" id="dictWord" dir="auto"></div>
     <button class="dict-close" id="dictCloseBtn" aria-label="Szótár bezárása">×</button>
   </div>
   <div id="dictBody"></div>
@@ -953,6 +956,7 @@ async function parseEpub(file) {
   return {
     title: title,
     author: author,
+    language: firstText(opf, 'language'),
     chapters: chapters,
     toc: toc.length ? toc : chapters.map(function (ch, i) {
       return { label: ch.label, chapter: i, fragment: '', depth: 0 };
@@ -28357,7 +28361,109 @@ var book = null;
 var currentChapter = 0;
 var bookmarks = [];
 var searchTexts = null;
+const blocks = 'p,div,section,article,h1,h2,h3,h4,h5,h6,li,td,th,br,hr,blockquote,pre,figure,figcaption,dt,dd';
+const segmenters = new Map();
+function locale(tag) {
+  try { return Intl.getCanonicalLocales(tag.replace(/_/g,'-'))[0]; }
+  catch { return ''; }
+}
+const scripts = [
+  [/\p{Script=Thai}/u,'th'], [/\p{Script=Lao}/u,'lo'], [/\p{Script=Khmer}/u,'km'],
+  [/\p{Script=Myanmar}/u,'my'], [/\p{Script=Hangul}/u,'ko'],
+  [/[\p{Script=Hiragana}\p{Script=Katakana}]/u,'ja'], [/\p{Script=Han}/u,'zh'],
+  [/\p{Script=Hebrew}/u,'he'], [/\p{Script=Arabic}/u,'ar'],
+  [/\p{Script=Devanagari}/u,'hi'], [/\p{Script=Bengali}/u,'bn'],
+  [/\p{Script=Cyrillic}/u,'ru'], [/\p{Script=Greek}/u,'el'], [/\p{Script=Latin}/u,'en']
+];
+function language(text, hint) {
+  const script = scripts.find(([re]) => re.test(text))?.[1];
+  if (!script) return hint;
+  const base = hint.split('-')[0];
+  const related = {zh:['ja','ko','yue'], ar:['fa','ur','ps'], ru:['uk','bg','sr','mk','be'], hi:['mr','ne']};
+  if (base === script || related[script]?.includes(base)) return hint;
+  if (script === 'en' && !scripts.some(([,code]) => code === base && code !== 'en')
+      && !['fa','ur','uk','bg','mk','be','ps','mr','ne'].includes(base)) return hint;
+  return script;
+}
+function* boundaries(text, lang) {
+  if (typeof Intl.Segmenter === 'function') {
+    if (!segmenters.has(lang)) segmenters.set(lang, new Intl.Segmenter(lang, {granularity:'word'}));
+    for (const part of segmenters.get(lang).segment(text)) {
+      if (part.isWordLike) yield part;
+    }
+    return;
+  }
+  // Szótár nélkül a folyamatos írásoknál kisebb, jelölőkkel együtt kezelt egységek.
+  const fallback = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}](?:[\u17d2\u1039]\p{L}|\p{M})*|[\p{L}\p{N}](?:\p{M}|[’'\u200c\u200d](?=\p{L})|(?![\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}])[\p{L}\p{N}])*/gu;
+  for (const m of text.matchAll(fallback)) if (/[\p{L}\p{N}]/u.test(m[0])) yield {index:m.index, segment:m[0]};
+}
+const languages = {
+  hu:'Magyar', en:'Angol', 'zh-CN':'Kínai (egyszerűsített)', 'zh-TW':'Kínai (hagyományos)',
+  ja:'Japán', ko:'Koreai', th:'Thai', lo:'Lao', km:'Khmer', my:'Burmai', ar:'Arab',
+  he:'Héber', fa:'Perzsa', ur:'Urdu', hi:'Hindi', bn:'Bengáli', ru:'Orosz', de:'Német',
+  fr:'Francia', es:'Spanyol', it:'Olasz', pt:'Portugál', pl:'Lengyel', uk:'Ukrán',
+  cs:'Cseh', sk:'Szlovák', ro:'Román', nl:'Holland', el:'Görög', tr:'Török'
+};
+// Az oszlopok azonos fogalmakat jelölnek. Csak teljes egyezést használunk.
+const glossary = {
+  hu:'víz könyv nap hold macska kutya ház kenyér tej iskola',
+  en:'water book sun moon cat dog house bread milk school',
+  'zh-CN':'水 书 太阳 月亮 猫 狗 房子 面包 牛奶 学校',
+  'zh-TW':'水 書 太陽 月亮 貓 狗 房子 麵包 牛奶 學校',
+  ja:'水 本 太陽 月 猫 犬 家 パン 牛乳 学校',
+  ko:'물 책 태양 달 고양이 개 집 빵 우유 학교',
+  th:'น้ำ หนังสือ ดวงอาทิตย์ ดวงจันทร์ แมว สุนัข บ้าน ขนมปัง นม โรงเรียน',
+  lo:'ນ້ຳ ປຶ້ມ ຕາເວັນ ດວງຈັນ ແມວ ໝາ ເຮືອນ ເຂົ້າຈີ່ ນົມ ໂຮງຮຽນ',
+  km:'ទឹក សៀវភៅ ព្រះអាទិត្យ ព្រះចន្ទ ឆ្មា ឆ្កែ ផ្ទះ នំប៉័ង ទឹកដោះគោ សាលារៀន',
+  my:'ရေ စာအုပ် နေ လ ကြောင် ခွေး အိမ် ပေါင်မုန့် နို့ ကျောင်း',
+  ar:'ماء كتاب شمس قمر قط كلب بيت خبز حليب مدرسة',
+  he:'מים ספר שמש ירח חתול כלב בית לחם חלב בית־ספר',
+  fa:'آب کتاب خورشید ماه گربه سگ خانه نان شیر مدرسه',
+  ur:'پانی کتاب سورج چاند بلی کتا گھر روٹی دودھ اسکول',
+  hi:'पानी किताब सूरज चाँद बिल्ली कुत्ता घर रोटी दूध विद्यालय',
+  bn:'জল বই সূর্য চাঁদ বিড়াল কুকুর বাড়ি রুটি দুধ বিদ্যালয়',
+  ru:'вода книга солнце луна кошка собака дом хлеб молоко школа'
+};
+function keyFor(text, lang) {
+  return text.normalize('NFC').replace(/’/g, "'").toLocaleLowerCase(lang);
+}
+function localTerm(word, from, to) {
+  if (!glossary[from] || !glossary[to]) return '';
+  const i = glossary[from].split(' ').findIndex(t => keyFor(t, from) === word);
+  return glossary[to].split(' ')[i] || '';
+}
+function pairKey(from, to) {
+  return (from === 'hu' && to === 'en') || (from === 'en' && to === 'hu') ? from : from + '|' + to;
+}
+function sourceLanguage(node, text) {
+  if (settings.source) return settings.source;
+  const el = node.parentElement.closest('[lang],[xml\\:lang]');
+  const tag = locale(el?.lang || el?.getAttribute('xml:lang')) || 'hu';
+  const code = language(text, tag);
+  if (code === 'zh' && /[ぁ-ヿ]/u.test(node.data)) return 'ja';
+  if (/^zh\b/i.test(code)) return /Hant|TW|HK|MO/i.test(code) ? 'zh-TW' : 'zh-CN';
+  const base = code.split('-')[0];
+  return languages[base] ? base : 'hu';
+}
+function initLanguages() {
+  for (const id of ['source','target']) {
+    const control = $(id);
+    for (const [code,name] of Object.entries(languages)) control.add(new Option(name, code));
+    control.onchange = () => {
+      settings[id] = control.value;
+      closeDict();
+      applySettings();
+    };
+  }
+  $('swap').onclick = () => {
+    if (!settings.source || !settings.target) return;
+    [settings.source, settings.target] = [settings.target, settings.source];
+    closeDict();
+    applySettings();
+  };
+}
 var settings = {
+  source:'', target:'',
   fontSize: 19,
   leading: 1.65,
   theme: (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light',
@@ -28393,6 +28499,9 @@ var cacheQueue = Promise.resolve(), pendingCacheState = null, cacheWriting = fal
 function sanitizeSettings(obj) {
   if (!obj || typeof obj !== 'object') return false;
   var changed = false;
+  for (const id of ['source','target']) {
+    if (obj[id] === '' || Object.prototype.hasOwnProperty.call(languages,obj[id])) { settings[id] = obj[id]; changed = true; }
+  }
   if (isFinite(obj.fontSize)) { settings.fontSize = Math.min(30, Math.max(15, Math.round(obj.fontSize))); changed = true; }
   if (isFinite(obj.leading)) { settings.leading = Math.min(2.1, Math.max(1.3, Number(obj.leading))); changed = true; }
   if (['light', 'sepia', 'dark'].indexOf(obj.theme) >= 0) { settings.theme = obj.theme; changed = true; }
@@ -28900,7 +29009,7 @@ function deleteSavedBook() {
       $('bottombar').hidden = true;
       $('start').hidden = false;
       $('settingsPanel').hidden = true;
-      document.title = 'Könyvolvasó';
+      document.title = 'EPUB-fordító';
     } else {
       $('storageStatus').textContent = 'Mentett könyv törölve.';
     }
@@ -28974,6 +29083,9 @@ function demoBook() {
 
 /* ================= settings ================= */
 function applySettings(initial) {
+  $('source').value = settings.source;
+  $('target').value = settings.target;
+  $('swap').disabled = !settings.source || !settings.target;
   if (!initial) { saveSettings(); save(); }
   document.body.dataset.theme = settings.theme;
   document.documentElement.style.setProperty('--reader-size', settings.fontSize + 'px');
@@ -29039,6 +29151,16 @@ async function renderChapter(index, opts) {
   var imported = document.importNode(doc.body, true);
   while (imported.firstChild) contentEl.appendChild(imported.firstChild);
 
+  const root = doc.documentElement;
+  contentEl.lang = locale(doc.body.lang || doc.body.getAttribute('xml:lang') ||
+    root.lang || root.getAttribute('xml:lang') || book.language) || 'hu';
+  const direction = doc.body.dir || root.dir;
+  contentEl.dir = direction || 'auto';
+  if (!direction) {
+    for (const el of contentEl.querySelectorAll(blocks)) {
+      if (!el.parentElement?.closest('[dir]:not([dir="auto"])') && !el.dir) el.dir = 'auto';
+    }
+  }
   var baseDir = dirOf(chapter.href);
   var imageJobs = [];
   var elements = contentEl.querySelectorAll('*');
@@ -29277,7 +29399,7 @@ async function openBook(newBook, saved) {
   $('page').hidden = false;
   $('topbar').hidden = false;
   $('bottombar').hidden = false;
-  document.title = book.title + ' – Könyvolvasó';
+  document.title = book.title + ' – EPUB-fordító';
   $('bookTitle').textContent = book.title;
   $('drawerTitle').textContent = book.title;
   $('drawerAuthor').textContent = book.author || '';
@@ -29644,6 +29766,12 @@ readerEl.addEventListener('touchend', function (e) {
   var startX = 0, startY = 0, touchId = null;
   var candidate = false, pulling = false, armed = false, refreshing = false;
 
+  if (performance.getEntriesByType('navigation')[0]?.type === 'reload') {
+    ptrText.textContent = 'Többnyelvű fordítás · nyelvcsere';
+    ptrEl.style.opacity = '1';
+    ptrEl.style.transform = 'translate(-50%, 6px)';
+    setTimeout(() => { if (!pulling && !refreshing) hide(); }, 3200);
+  }
   function overlayOpen() {
     return !$('settingsPanel').hidden || !$('searchPanel').hidden ||
            $('drawer').classList.contains('open');
@@ -29677,7 +29805,7 @@ readerEl.addEventListener('touchend', function (e) {
     ptrEl.style.opacity = '1';
     ptrEl.style.transform = 'translate(-50%, 6px)';
     ptrIcon.style.transform = '';
-    ptrText.textContent = 'Frissítés…';
+    ptrText.textContent = 'Frissítés · többnyelvű fordítás';
     saveSettings();
     var flushed = Promise.resolve();
     try { flushed = Promise.resolve(save()); } catch (e) { /* mentés nélkül is frissít */ }
@@ -29979,11 +30107,11 @@ function lookupEn(word) {
   }
   return null;
 }
-function dictLookup(word, prev, next) {
+function dictLookup(word, prev, next, only) {
   var results = [];
   var seen = new Set();
   function push(dir, hit) {
-    if (!hit) return;
+    if (!hit || (only && only !== dir)) return;
     var id = dir + ':' + hit.head;
     if (seen.has(id)) return;
     seen.add(id);
@@ -30036,7 +30164,6 @@ function closeDict() {
 }
 $('dictCloseBtn').addEventListener('click', closeDict);
 
-var WORD_CHAR = /[\p{L}\p{M}'’\-]/u;
 function wordAtPoint(x, y) {
   var node = null, offset = 0;
   if (document.caretRangeFromPoint) {
@@ -30049,48 +30176,29 @@ function wordAtPoint(x, y) {
     node = pos.offsetNode; offset = pos.offset;
   } else return null;
   if (!node || node.nodeType !== 3 || !contentEl.contains(node)) return null;
-  var text = node.nodeValue;
-  var start = offset, end = offset;
-  while (start > 0 && WORD_CHAR.test(text.charAt(start - 1))) start--;
-  while (end < text.length && WORD_CHAR.test(text.charAt(end))) end++;
-  // trim leading/trailing apostrophes and hyphens
-  while (start < end && /['’\-]/.test(text.charAt(start))) start++;
-  while (end > start && /['’\-]/.test(text.charAt(end - 1))) end--;
-  if (end <= start) return null;
-  var word = text.slice(start, end);
-  if (!/[\p{L}]/u.test(word)) return null;
-  function neighbour(from, dir) {
-    var i = from;
-    while (i >= 0 && i < text.length && !WORD_CHAR.test(text.charAt(i))) i += dir;
-    var a = i;
-    while (i >= 0 && i < text.length && WORD_CHAR.test(text.charAt(i))) i += dir;
-    var w = dir < 0 ? text.slice(i + 1, a + 1) : text.slice(a, i);
-    w = w.replace(/^['’\-]+|['’\-]+$/g, '').toLowerCase();
-    return /[\p{L}]/u.test(w) ? w : '';
-  }
-  return {
-    word: word, node: node, start: start, end: end,
-    prev: neighbour(start - 1, -1), next: neighbour(end, 1)
-  };
+  const text = node.data;
+  const from = sourceLanguage(node, text);
+  const items = Array.from(boundaries(text, from));
+  const i = items.findIndex(({index,segment}) => {
+    if (offset < index || offset > index + segment.length) return false;
+    const r = document.createRange();
+    r.setStart(node,index);
+    r.setEnd(node,index + segment.length);
+    return Array.from(r.getClientRects()).some(b => x >= b.left && x <= b.right && y >= b.top-2 && y <= b.bottom+2);
+  });
+  if (i < 0) return null;
+  const {index:start,segment:word} = items[i];
+  return {node, start, end:start + word.length, word, from:sourceLanguage(node,word),
+    prev:keyFor(items[i-1]?.segment || '',from), next:keyFor(items[i+1]?.segment || '',from)};
 }
-function speak(text, lang) {
-  try {
-    if (!('speechSynthesis' in window)) return;
-    window.speechSynthesis.cancel();
-    var u = new SpeechSynthesisUtterance(text);
-    u.lang = lang;
-    u.rate = 0.95;
-    window.speechSynthesis.speak(u);
-  } catch (e) { /* no speech available */ }
-}
-var SPEAKER_SVG = '<svg viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18 6a8.5 8.5 0 0 1 0 12"/></svg>';
 function appendDictEntry(body, word, r) {
     var entry = document.createElement('div');
     entry.className = 'dict-entry';
     var dirRow = document.createElement('div');
     dirRow.className = 'dict-dir';
     var dirLabel = document.createElement('span');
-    dirLabel.textContent = r.dir === 'hu' ? 'Magyar → Angol' : 'Angol → Magyar';
+    const [from,to] = r.dir.includes('|') ? r.dir.split('|') : [r.dir,r.dir === 'hu' ? 'en' : 'hu'];
+    dirLabel.textContent = languages[from] + ' → ' + languages[to];
     dirLabel.style.flex = '1';
     dirRow.appendChild(dirLabel);
     if (r.online) {
@@ -30099,22 +30207,17 @@ function appendDictEntry(body, word, r) {
       src.textContent = r.online === 'learned' ? 'Online tanult' : 'Online';
       dirRow.appendChild(src);
     }
-    var speakBtn = document.createElement('button');
-    speakBtn.className = 'speak-btn';
-    speakBtn.innerHTML = SPEAKER_SVG + '<span>Kiejtés</span>';
-    speakBtn.setAttribute('aria-label', 'Kiejtés: ' + r.head);
-    speakBtn.addEventListener('click', function () {
-      speak(r.head, r.dir === 'hu' ? 'hu-HU' : 'en-US');
-    });
-    dirRow.appendChild(speakBtn);
     entry.appendChild(dirRow);
     if (r.head.toLowerCase() !== word.toLowerCase()) {
       var headEl = document.createElement('div');
       headEl.className = 'dict-headword';
+      headEl.dir = 'auto';
       headEl.textContent = r.head;
       entry.appendChild(headEl);
     }
     var sensesEl = document.createElement('div');
+    sensesEl.dir = 'auto';
+    sensesEl.lang = to;
     sensesEl.className = 'dict-senses';
     var senses = r.senses.split(';').map(function (x) { return x.trim(); }).filter(Boolean);
     sensesEl.textContent = senses.slice(0, 10).join('; ') + (senses.length > 10 ? ' …' : '');
@@ -30145,10 +30248,10 @@ function loadLearned() {
     return (obj && typeof obj === 'object') ? obj : {};
   } catch (e) { return {}; }
 }
-function learnedLookup(word) {
+function learnedLookup(word, dirs) {
   var all = loadLearned();
   var out = [];
-  ['hu', 'en'].forEach(function (dir) {
+  dirs.forEach(function (dir) {
     var hit = all[dir + ':' + word];
     if (hit && hit.senses) {
       out.push({ dir: dir, head: hit.head || word, senses: hit.senses, online: 'learned' });
@@ -30160,10 +30263,7 @@ function saveLearned(dir, word, translation) {
   try {
     var all = loadLearned();
     all[dir + ':' + word] = { head: word, senses: translation };
-    var keys = Object.keys(all);
-    if (keys.length > 5000) { // keep the store bounded: drop oldest entries
-      keys.slice(0, keys.length - 5000).forEach(function (k) { delete all[k]; });
-    }
+    if (Object.keys(all).length > 5000) return;
     window.localStorage.setItem(LEARNED_KEY, JSON.stringify(all));
   } catch (e) { /* storage unavailable: online result still shows */ }
 }
@@ -30255,8 +30355,8 @@ function refillEmailField() {
     if (edited) saveEmail(input.value.trim());
   });
 })();
-async function fetchOnline(word, dir) {
-  var other = dir === 'hu' ? 'en' : 'hu';
+async function fetchOnline(word, dir, other) {
+  if (new TextEncoder().encode(word).length > 500) return {error:true};
   var email = storedEmail();
   var url = 'https://api.mymemory.translated.net/get?q=' + encodeURIComponent(word) +
             '&langpair=' + encodeURIComponent(dir + '|' + other) +
@@ -30270,21 +30370,27 @@ async function fetchOnline(word, dir) {
     var text = (data && data.responseData && data.responseData.translatedText) || '';
     var details = (data && data.responseDetails) || '';
     var status = (data && data.responseStatus) || res.status;
-    if (res.status === 429 || Number(status) === 429 ||
+    if (data?.quotaFinished || res.status === 429 || Number(status) === 429 ||
         /MYMEMORY WARNING|USED ALL AVAILABLE|FREE TRANSLATIONS FOR TODAY/i.test(text + ' ' + details)) {
       return { quota: true };
     }
-    text = String(text).trim();
-    if (!res.ok || !text || /^(INVALID|QUERY LENGTH|NO QUERY|PLEASE SELECT)/i.test(text)) {
+    if (typeof text === 'string' && text.trim().toLowerCase() === word.toLowerCase() && res.ok && Number(status) === 200) return {same:true};
+    if (typeof text !== 'string') return {error:true};
+    text = text.trim().normalize('NFC');
+    const targetScript = { 'zh-CN':'zh','zh-TW':'zh',fa:'ar',ur:'ar',uk:'ru' }[other] || other;
+    const pattern = scripts.find(([,code]) => code === targetScript)?.[0];
+    if (pattern && !pattern.test(text) && !(other === 'ja' && /\p{Script=Han}/u.test(text))) {
+      return {error:true};
+    }
+    if (!res.ok || Number(status) !== 200 || !text || /^(INVALID|QUERY LENGTH|NO QUERY|PLEASE SELECT)/i.test(text)) {
       return { error: true };
     }
-    if (text.toLowerCase() === word.toLowerCase()) return { same: true };
     return { text: text };
   } finally {
     if (timer) clearTimeout(timer);
   }
 }
-async function onlineLookup(word, displayWord, prev, next, requestId) {
+async function onlineLookup(word, displayWord, dir, other, requestId, auto) {
   var body = $('dictBody');
   var status = document.createElement('div');
   status.className = 'dict-status';
@@ -30298,12 +30404,11 @@ async function onlineLookup(word, displayWord, prev, next, requestId) {
     return;
   }
   try {
-    var dir = guessDir(word, prev, next);
-    var result = await fetchOnline(word, dir);
+    var result = await fetchOnline(word, dir, other);
     if (!stillCurrent()) return;
-    if (result.same) { // probably the other language: try the reverse direction once
-      dir = dir === 'hu' ? 'en' : 'hu';
-      result = await fetchOnline(word, dir);
+    if (auto && result.same) { // probably the other language: try the reverse direction once
+      [dir, other] = [other, dir];
+      result = await fetchOnline(word, dir, other);
       if (!stillCurrent()) return;
     }
     if (result.quota) {
@@ -30314,6 +30419,7 @@ async function onlineLookup(word, displayWord, prev, next, requestId) {
       status.textContent = result.same ? 'Online sem találta.' : 'Online keresés nem sikerült.';
       return;
     }
+    dir = pairKey(dir,other);
     saveLearned(dir, word, result.text);
     status.remove();
     appendDictEntry(body, displayWord,
@@ -30333,7 +30439,7 @@ async function dictTap(event) {
     try { sel.removeAllRanges(); } catch (e) { /* kijelölés maradhat */ }
   }
   // A normalize() összevonhatja a szövegcsomópontokat, ezért előbb töröljük a kiemelést.
-  clearDictMark();
+  closeDict();
   var hit = wordAtPoint(event.clientX, event.clientY);
   if (!hit) { closeDict(); return; }
   $('dictCard').scrollTop = 0;
@@ -30346,25 +30452,35 @@ async function dictTap(event) {
     range.surroundContents(mark);
     dictMark = mark;
   } catch (e) { dictMark = null; }
-  var word = hit.word.toLowerCase().replace(/’/g, "'");
-  if (dictState !== 'ready') {
-    $('dictWord').textContent = hit.word;
-    $('dictBody').innerHTML = '<div class="dict-none">Szótár betöltése…</div>';
-    $('dictCard').hidden = false;
+  const requestId = ++dictRequestId;
+  let from = hit.from;
+  const word = keyFor(hit.word, from);
+  const auto = !settings.source && !settings.target && ['hu','en'].includes(from);
+  const to = settings.target || (from === 'hu' ? 'en' : 'hu');
+  const pair = pairKey(from,to);
+  showDict(hit.word, []);
+  if (from === to) {
+    $('dictBody').textContent = 'Válassz eltérő forrás- és célnyelvet a beállításokban.';
+    return;
+  }
+  let results = [];
+  if (auto || pair === 'hu' || pair === 'en') {
+    $('dictBody').textContent = 'Szótár betöltése…';
     await loadDict();
-    if ($('dictCard').hidden) return;
-    if (dictState !== 'ready') {
-      $('dictBody').innerHTML = '<div class="dict-none">A szótár nem töltődött be.</div>';
-      return;
+    if (requestId !== dictRequestId) return;
+    if (dictState === 'ready') {
+      results = dictLookup(word, hit.prev, hit.next, auto ? '' : from);
     }
   }
-  var results = dictLookup(word, hit.prev, hit.next);
-  var learned = learnedLookup(word).filter(function (r) {
-    return !results.some(function (x) { return x.dir === r.dir; });
-  });
+  const term = localTerm(word, from, to);
+  if (!results.length && term) results.push({dir:pair, head:word, senses:term});
+  const learned = learnedLookup(word, auto ? ['hu','en'] : [pair])
+    .filter(r => !results.some(x => x.dir === r.dir));
   showDict(hit.word, results.concat(learned));
   if (!results.length && !learned.length && settings.online) {
-    onlineLookup(word, hit.word, hit.prev, hit.next, ++dictRequestId);
+    $('dictBody').replaceChildren();
+    if (auto && dictState === 'ready') from = guessDir(word, hit.prev, hit.next);
+    onlineLookup(word, hit.word, from, auto ? (from === 'hu' ? 'en' : 'hu') : to, requestId, auto);
   }
 }
 
@@ -30415,6 +30531,7 @@ if ('serviceWorker' in navigator && /^https?:$/.test(window.location.protocol)) 
 })();
 
 
+initLanguages();
 applySettings(true);
 loadDict();
 restore();

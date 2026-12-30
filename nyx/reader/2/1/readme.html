@@ -1,4 +1,85 @@
-<!doctype html><html lang="hu"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="icon" type="image/png" sizes="192x192" href="../../icons/icon-192.png"><link rel="apple-touch-icon" href="../../icons/apple-touch-icon.png"><link rel="manifest" href="./readme.webmanifest"><title>Nyx Reader 2</title><h1>Nyx Reader 2</h1><p>24 önálló olvasó, saját Program ID-val, könyvmentéssel és olvasási pozícióval. A 2-es változat új mintakönyvet tartalmaz.</p><p>Támogatott formátumok: EPUB, PDF, MOBI, AZW, AZW3, FB2, TXT, HTML, HTM, XHTML, DOCX (DRM nélkül). A PDF szövege olvasóbarát tördelést kap; a szkennelt képoldalak megjelennek, OCR nélkül. A DOCX szövege, címsorai és táblázatai olvashatók. Titkosított vagy DRM-védett könyv nem nyitható meg.</p><ol><li><a href="sample1.html">Reader 2 – 1. minta</a></li>
+<!doctype html><html lang="hu"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="icon" type="image/png" sizes="192x192" href="../../icons/icon-192.png"><link rel="apple-touch-icon" href="../../icons/apple-touch-icon.png"><link rel="manifest" href="./readme.webmanifest"><title>Nyx Reader 2</title><h1>Nyx Reader 2</h1><p>24 önálló olvasó, saját Program ID-val, könyvmentéssel és olvasási pozícióval. A 2-es változat új mintakönyvet tartalmaz.</p><p>Támogatott formátumok: EPUB, PDF, MOBI, AZW, AZW3, PRC, FB2, TXT, HTML, HTM, XHTML, DOCX (DRM nélkül). A PDF szövege olvasóbarát tördelést kap; a szkennelt képoldalak megjelennek, OCR nélkül. A DOCX szövege, címsorai és táblázatai olvashatók. Titkosított vagy DRM-védett könyv nem nyitható meg.</p>
+<h2>Többnyelvű olvasás</h2>
+<p>A Play indítja a néma szókiemelést. A Shift + Play vagy a jobb kattintás felolvasást is kér. Érintőképernyőn a hosszú nyomás a böngésző helyi menüjétől függ. A készülék beszédhangjai határozzák meg a nyelveket. A hiányzó hang mellett a kiemelés folytatódik. A sebességet a beállításokban módosíthatod.</p>
+<p>A Stop megtartja a kiemelt szót. Újranyitáskor a program a szövegbeli helyet keresi meg. Régi mentésnél előbb az eredeti szóhatárokkal azonosítja a szót. A könyv nyelvjelölése segít a hasonló írásrendszerek megkülönböztetésében. Az Intl.Segmenter szótára böngészőfüggő. Nélküle a szóköz nélküli szövegek rövidebb jelcsoportokra bomolhatnak.</p>
+<p>Az olvasóablak tetejéről húzd le a frissítéshez. Újratöltés után a sáv jelzi a többnyelvű javítást. A verziószám, az azonosítók és a mentési kulcsok megmaradtak.</p>
+<h2>Böngészős próbák</h2>
+<p>Chromium 156 alatt 24 mintában ellenőriztük a Play és a Stop működését kínai és arab bekezdésekkel. Az első mintán 50 szöveggel vizsgáltuk a karakterek megőrzését normál és tartalék módban. A 340 × 350 képpontos EPUB-próbán mind a 160 kiemelés sorrendben és láthatóan jelent meg. Ellenőriztük a 1200 szó/percre váltást, a görgetést, az RTL sorrendet, a régi szóindexet, a három sorba törő szót és az újratöltést. A tesztgépen nem volt beszédhang. A kínai hangváltás és a leállítás szimulált beszédmotorral működött. A kiejtést nem vizsgáltuk.</p>
+<p>Az EPUB mellett 11 kiterjesztésnél a megnyitott dokumentum szövegét is ellenőriztük. A MOBI, PRC, AZW és AZW3 próbája azonos, tömörítetlen MOBI6 tartalommal futott. Natív KF8 és DRM-védett könyv nem szerepelt a próbákban. A szegmentálási napló a böngésző által választott szóhatárokat mutatja, nyelvészeti minősítés nélkül.</p>
+<details><summary>Szóhatárok, kiemelések és fájlpróbák</summary><pre dir="ltr" style="white-space:pre-wrap;overflow-wrap:anywhere">[]
+156.0.8078.79 hangok 0 []
+zh-Hans 我喜欢读书。 → 我 | 喜欢 | 读书  / tartalék: 我 | 喜 | 欢 | 读 | 书
+zh-Hant 我喜歡讀書。 → 我 | 喜歡 | 讀書  / tartalék: 我 | 喜 | 歡 | 讀 | 書
+ja 私は本を読みます。 → 私 | は | 本 | を | 読み | ます  / tartalék: 私 | は | 本 | を | 読 | み | ま | す
+ko 저는 책을 읽습니다. → 저는 | 책을 | 읽습니다  / tartalék: 저는 | 책을 | 읽습니다
+th ฉันชอบอ่านหนังสือ → ฉัน | ชอบ | อ่าน | หนังสือ  / tartalék: ฉั | น | ช | อ | บ | อ่ | า | น | ห | นั | ง | สื | อ
+lo ຂ້ອຍມັກອ່ານປຶ້ມ → ຂ້ອຍ | ມັກ | ອ່ານ | ປຶ້ມ  / tartalék: ຂ້ | ອ | ຍ | ມັ | ກ | ອ່ | າ | ນ | ປຶ້ | ມ
+km ខ្ញុំចូលចិត្តអានសៀវភៅ។ → ខ្ញុំ | ចូល | ចិត្តអាន | សៀវភៅ  / tartalék: ខ្ញុំ | ចូ | ល | ចិ | ត្ត | អា | ន | សៀ | វ | ភៅ
+my ကျွန်တော်စာအုပ်ဖတ်သည်။ → ကျွန်တော် | စာအုပ် | ဖတ်သည်  / tartalék: ကျွ | န် | တော် | စာ | အု | ပ် | ဖ | တ် | သ | ည်
+ar أَنا أقرأ كتابًا. → أَنا | أقرأ | كتابًا  / tartalék: أَنا | أقرأ | كتابًا
+he אני קורא ספר. → אני | קורא | ספר  / tartalék: אני | קורא | ספר
+fa من کتاب می‌خوانم. → من | کتاب | می‌خوانم  / tartalék: من | کتاب | می‌خوانم
+ur میں کتاب پڑھتا ہوں۔ → میں | کتاب | پڑھتا | ہوں  / tartalék: میں | کتاب | پڑھتا | ہوں
+hi मैं किताब पढ़ता हूँ। → मैं | किताब | पढ़ता | हूँ  / tartalék: मैं | किताब | पढ़ता | हूँ
+bn আমি বই পড়ি। → আমি | বই | পড়ি  / tartalék: আমি | বই | পড়ি
+ru Я читаю книгу. → Я | читаю | книгу  / tartalék: Я | читаю | книгу
+hu Árvíztűrő tükörfúrógép! → Árvíztűrő | tükörfúrógép  / tartalék: Árvíztűrő | tükörfúrógép
+en I&#x27;m reading a book. → I&#x27;m | reading | a | book  / tartalék: I&#x27;m | reading | a | book
+de Ich lese ein Buch. → Ich | lese | ein | Buch  / tartalék: Ich | lese | ein | Buch
+fr J’aime lire des livres. → J’aime | lire | des | livres  / tartalék: J’aime | lire | des | livres
+es ¡Estoy leyendo un libro! → Estoy | leyendo | un | libro  / tartalék: Estoy | leyendo | un | libro
+pt Estou lendo um livro. → Estou | lendo | um | livro  / tartalék: Estou | lendo | um | livro
+it Leggo un libro. → Leggo | un | libro  / tartalék: Leggo | un | libro
+pl Czytam książkę. → Czytam | książkę  / tartalék: Czytam | książkę
+cs Čtu knihu. → Čtu | knihu  / tartalék: Čtu | knihu
+sk Čítam knihu. → Čítam | knihu  / tartalék: Čítam | knihu
+ro Citesc o carte. → Citesc | o | carte  / tartalék: Citesc | o | carte
+nl Ik lees een boek. → Ik | lees | een | boek  / tartalék: Ik | lees | een | boek
+sv Jag läser en bok. → Jag | läser | en | bok  / tartalék: Jag | läser | en | bok
+da Jeg læser en bog. → Jeg | læser | en | bog  / tartalék: Jeg | læser | en | bog
+fi Luen kirjaa. → Luen | kirjaa  / tartalék: Luen | kirjaa
+no Jeg leser en bok. → Jeg | leser | en | bok  / tartalék: Jeg | leser | en | bok
+el Διαβάζω ένα βιβλίο. → Διαβάζω | ένα | βιβλίο  / tartalék: Διαβάζω | ένα | βιβλίο
+uk Я читаю книгу. → Я | читаю | книгу  / tartalék: Я | читаю | книгу
+bg Чета книга. → Чета | книга  / tartalék: Чета | книга
+hr Čitam knjigu. → Čitam | knjigu  / tartalék: Čitam | knjigu
+sl Berem knjigo. → Berem | knjigo  / tartalék: Berem | knjigo
+sr Читам књигу. → Читам | књигу  / tartalék: Читам | књигу
+lt Skaitau knygą. → Skaitau | knygą  / tartalék: Skaitau | knygą
+lv Es lasu grāmatu. → Es | lasu | grāmatu  / tartalék: Es | lasu | grāmatu
+et Ma loen raamatut. → Ma | loen | raamatut  / tartalék: Ma | loen | raamatut
+tr Kitap okuyorum. → Kitap | okuyorum  / tartalék: Kitap | okuyorum
+is Ég les bók. → Ég | les | bók  / tartalék: Ég | les | bók
+ca Llegeixo un llibre. → Llegeixo | un | llibre  / tartalék: Llegeixo | un | llibre
+ga Léim leabhar. → Léim | leabhar  / tartalék: Léim | leabhar
+cy Dw i’n darllen llyfr. → Dw | i’n | darllen | llyfr  / tartalék: Dw | i’n | darllen | llyfr
+mt Qed naqra ktieb. → Qed | naqra | ktieb  / tartalék: Qed | naqra | ktieb
+eu Liburu bat irakurtzen dut. → Liburu | bat | irakurtzen | dut  / tartalék: Liburu | bat | irakurtzen | dut
+sq Po lexoj një libër. → Po | lexoj | një | libër  / tartalék: Po | lexoj | një | libër
+mk Читам книга. → Читам | книга  / tartalék: Читам | книга
+be Я чытаю кнігу. → Я | чытаю | кнігу  / tartalék: Я | чытаю | кнігу
+OK 50
+EPUB Nyx test []
+[&#x27;árvíz&#x27;, &#x27;második&#x27;, &#x27;harmadik&#x27;]
+Kiemelések 160 látható 160 scrollTop 2383 []
+Újratöltés OK
+Régi index 1: 我
+Stop OK 讀書 hangok [&#x27;zh-CN&#x27;, &#x27;zh-CN&#x27;, &#x27;zh-CN&#x27;, &#x27;zh-TW&#x27;, &#x27;zh-TW&#x27;, &#x27;zh-TW&#x27;] []
+Vegyes bekezdés, sortörés [[&#x27;Első&#x27;, &#x27;hu&#x27;, 1], [&#x27;مرحبا&#x27;, &#x27;ar&#x27;, 1], [&#x27;بالعالم&#x27;, &#x27;ar&#x27;, 1], [&#x27;日本語&#x27;, &#x27;ja&#x27;, 1], [&#x27;vég&#x27;, &#x27;hu&#x27;, 1], [&#x27;árvízárvízárvízárvízárvízárvízárvízárvízárvízárvízárvízárvízárvízárvízárvízárvízárvízárvízárvízárvíz&#x27;, &#x27;hu&#x27;, 3], [&#x27;utána&#x27;, &#x27;hu&#x27;, 1]]
+OK
+</pre><pre dir="ltr" style="white-space:pre-wrap;overflow-wrap:anywhere">txt [&#x27;hu&#x27;, &#x27;Nyx こんにちは&#x27;, True]
+htm [&#x27;ja&#x27;, &#x27;Nyx 你好世界&#x27;, True]
+html [&#x27;ja&#x27;, &#x27;Nyx 你好世界&#x27;, True]
+xhtml [&#x27;ja&#x27;, &#x27;Nyx 你好世界&#x27;, True]
+fb2 [&#x27;hu&#x27;, &#x27;Nyx السلام&#x27;, True]
+docx [&#x27;hu&#x27;, &#x27;Nyx 中文&#x27;, True]
+pdf [&#x27;hu&#x27;, &#x27;1. oldalNyx sample book&#x27;, True]
+mobi [&#x27;hu&#x27;, &#x27;Nyx 你好世界&#x27;, True]
+azw [&#x27;hu&#x27;, &#x27;Nyx 你好世界&#x27;, True]
+azw3 [&#x27;hu&#x27;, &#x27;Nyx 你好世界&#x27;, True]
+prc [&#x27;hu&#x27;, &#x27;Nyx 你好世界&#x27;, True]
+</pre></details>
+<h2>Minták</h2><ol><li><a href="sample1.html">Reader 2 – 1. minta</a></li>
 <li><a href="sample2.html">Reader 2 – 2. minta</a></li>
 <li><a href="sample3.html">Reader 2 – 3. minta</a></li>
 <li><a href="sample4.html">Reader 2 – 4. minta</a></li>

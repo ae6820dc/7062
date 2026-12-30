@@ -2,7 +2,7 @@
 <html lang="hu">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-7ckgjBGeu9/441iztXj29T6PRZE40abOpFQC1g4RJFU=' 'sha256-RgRY6RDc9KA7vXp6TotyZZKS5nf7z5hMuLZYoCUQyKc='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data: blob:; connect-src 'self' blob: data:; worker-src 'self' blob:; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-xT6vxhl7uekVzxtOmm79Tbc/3Bxdo4YqBDLX1AlNR3s=' 'sha256-JS93ibmIQmyWDBAq8lz9bIXUeA1osZaX9Nm/ZwM5lc8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data: blob:; connect-src 'self' blob: data:; worker-src 'self' blob:; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" type="image/png" sizes="192x192" href="../../icons/icon-192.png">
@@ -109,7 +109,7 @@
   #content ul, #content ol { margin: 0 0 1em; padding-left: 1.5em; }
   #content li { margin-bottom: .35em; }
   #content table { max-width: 100%; border-collapse: collapse; font-size: .88em; margin: 1em 0; }
-  #content th, #content td { border: 1px solid var(--border); padding: .35em .55em; text-align: left; }
+  #content th, #content td { border: 1px solid var(--border); padding: .35em .55em; text-align: start; }
   #content pre { white-space: pre-wrap; font-size: .85em; background: var(--hover); padding: .8em 1em; border-radius: 8px; }
   #content hr { border: 0; border-top: 1px solid var(--border); margin: 2em 4em; }
   #content mark.hl { background: var(--mark); color: inherit; border-radius: 2px; padding: 0 1px; }
@@ -886,6 +886,7 @@ async function parseEpub(file) {
   return {
     title: title,
     author: author,
+    language: firstText(opf, 'language'),
     chapters: chapters,
     toc: toc.length ? toc : chapters.map(function (ch, i) {
       return { label: ch.label, chapter: i, fragment: '', depth: 0 };
@@ -1006,7 +1007,7 @@ function stamp() {
   return stateClock;
 }
 function position() {
-  return { chapter: currentChapter, wordIndex, fragmentOffset,
+  return { chapter: currentChapter, wordIndex, fragmentOffset, textOffset: words?.[wordIndex]?.offset,
     top: readerEl.scrollTop, ratio: scrollRatio(), width: readerEl.clientWidth };
 }
 function snapshot() {
@@ -1224,9 +1225,98 @@ async function restore() {
 
 /* News 7 (news/1/7/news.js) – a könyv szövegcsomópontjait megtartjuk.
    A szóhatárokat csak az aktuális fejezethez számítjuk ki. */
-const graphemes = typeof Intl.Segmenter === 'function'
-  ? new Intl.Segmenter('hu', { granularity: 'grapheme' }) : null;
+const blocks = 'p,div,section,article,h1,h2,h3,h4,h5,h6,li,td,th,br,hr,blockquote,pre,figure,figcaption,dt,dd';
+const segmenters = new Map();
+function locale(tag) {
+  try { return Intl.getCanonicalLocales(tag.replace(/_/g,'-'))[0]; }
+  catch { return ''; }
+}
+const scripts = [
+  [/\p{Script=Thai}/u,'th'], [/\p{Script=Lao}/u,'lo'], [/\p{Script=Khmer}/u,'km'],
+  [/\p{Script=Myanmar}/u,'my'], [/\p{Script=Hangul}/u,'ko'],
+  [/[\p{Script=Hiragana}\p{Script=Katakana}]/u,'ja'], [/\p{Script=Han}/u,'zh'],
+  [/\p{Script=Hebrew}/u,'he'], [/\p{Script=Arabic}/u,'ar'],
+  [/\p{Script=Devanagari}/u,'hi'], [/\p{Script=Bengali}/u,'bn'],
+  [/\p{Script=Cyrillic}/u,'ru'], [/\p{Script=Greek}/u,'el'], [/\p{Script=Latin}/u,'en']
+];
+function language(text, hint) {
+  const script = scripts.find(([re]) => re.test(text))?.[1];
+  if (!script) return hint;
+  const base = hint.split('-')[0];
+  const related = {zh:['ja','ko','yue'], ar:['fa','ur','ps'], ru:['uk','bg','sr','mk','be'], hi:['mr','ne']};
+  if (base === script || related[script]?.includes(base)) return hint;
+  if (script === 'en' && !scripts.some(([,code]) => code === base && code !== 'en')
+      && !['fa','ur','uk','bg','mk','be','ps','mr','ne'].includes(base)) return hint;
+  return script;
+}
+function* boundaries(text, lang) {
+  if (typeof Intl.Segmenter === 'function') {
+    if (!segmenters.has(lang)) segmenters.set(lang, new Intl.Segmenter(lang, {granularity:'word'}));
+    for (const part of segmenters.get(lang).segment(text)) {
+      if (part.isWordLike) yield part;
+    }
+    return;
+  }
+  // Szótár nélkül a folyamatos írásoknál kisebb, jelölőkkel együtt kezelt egységek.
+  const fallback = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}](?:[\u17d2\u1039]\p{L}|\p{M})*|[\p{L}\p{N}](?:\p{M}|[’'\u200c\u200d](?=\p{L})|(?![\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}])[\p{L}\p{N}])*/gu;
+  for (const m of text.matchAll(fallback)) if (/[\p{L}\p{N}]/u.test(m[0])) yield {index:m.index, segment:m[0]};
+}
 function indexWords() {
+  const result = [];
+  let nodes = [], text = '', lang, offset = 0;
+  function flush() {
+    if (!text) return;
+    let i = 0;
+    const hint = language(text, lang);
+    for (const {index, segment} of boundaries(text, hint)) {
+      while (nodes[i].end <= index) i++;
+      const end = index + segment.length, chunks = [];
+      for (let j = i; j < nodes.length && nodes[j].begin < end; j++) {
+        const {node, begin} = nodes[j];
+        const start = Math.max(index - begin, 0);
+        chunks.push({node, start, text:node.data.slice(start, end - begin)});
+      }
+      result.push({chunks, offset:offset + index, text:segment, lang:language(segment, hint === 'ja' && /\p{Script=Han}/u.test(segment) ? hint : lang)});
+    }
+    offset += text.length;
+    nodes = [];
+    text = '';
+  }
+  function visit(el, inherited) {
+    if (el.hidden || el.matches('svg,rt,rp')) return;
+    const block = el.matches(blocks);
+    const tag = locale(el.lang || el.getAttribute('xml:lang')) || inherited;
+    if (block) flush();
+    for (const node of el.childNodes) {
+      if (node.nodeType === 1) visit(node, tag);
+      if (node.nodeType !== 3 || !node.data) continue;
+      if (lang !== tag) flush();
+      lang = tag;
+      nodes.push({node, begin:text.length, end:text.length + node.length});
+      text += node.data;
+    }
+    if (block) flush();
+  }
+  visit(contentEl, 'hu');
+  flush();
+  return result;
+}
+function wordRange(word) {
+  const first = word.chunks[0], last = word.chunks[word.chunks.length - 1];
+  const range = document.createRange();
+  range.setStart(first.node, first.start);
+  range.setEnd(last.node, last.start + last.text.length);
+  return range;
+}
+function reveal(range, previous) {
+  const box = range.getBoundingClientRect(), bounds = readerEl.getBoundingClientRect();
+  const delta = previous ? box.top - previous.getBoundingClientRect().top : 0;
+  if (box.top < bounds.top || box.bottom > bounds.bottom)
+    readerEl.scrollTop += box.top - bounds.top - readerEl.clientHeight / 2;
+  else if (delta > box.height / 2) readerEl.scrollTop += delta;
+}
+// Korábbi mentések és könyvjelzők eredeti szóhatárai.
+function legacyWords() {
   const result = [];
   let word;
   function visit(el) {
@@ -1265,35 +1355,6 @@ function firstVisibleWord() {
   }
   return Math.min(lo, Math.max(0, words.length - 1));
 }
-function lineRect(range) {
-  const rects = Array.from(range.getClientRects()).filter(r => r.width > 0 && r.height > 0);
-  return rects[rects.length - 1];
-}
-function fragments(word) {
-  const groups = [];
-  let pos = 0;
-  for (const {node, start, text} of word.chunks) {
-    let local = start;
-    const units = graphemes ? Array.from(graphemes.segment(text), x => x.segment) : Array.from(text);
-    for (const unit of units) {
-      const range = document.createRange();
-      range.setStart(node, local);
-      local += unit.length;
-      range.setEnd(node, local);
-      // Elválasztásnál az előző sor téglalapja is szerepelhet a listában.
-      const rect = lineRect(range);
-      const last = groups[groups.length - 1];
-      if (rect && last && Math.abs(rect.top - last.top) <= 1) {
-        last.end = pos + unit.length;
-        last.range.setEnd(node, local);
-      } else if (rect) {
-        groups.push({ start: pos, end: pos + unit.length, top: rect.top, range });
-      }
-      pos += unit.length;
-    }
-  }
-  return groups;
-}
 const customHighlight = typeof Highlight === 'function' && !!CSS.highlights;
 function highlight(range) {
   if (customHighlight) {
@@ -1307,7 +1368,9 @@ function highlight(range) {
 }
 function stopVisual() {
   clearTimeout(session?.timer);
+  const speaking = session?.utterance;
   session = null;
+  if (speaking) speechSynthesis.cancel();
   play.textContent = '▶ Play';
   play.setAttribute('aria-pressed', 'false');
   play.setAttribute('aria-label', 'Play – Olvasás indítása vagy folytatása');
@@ -1315,8 +1378,36 @@ function stopVisual() {
 }
 function schedule(s) {
   clearTimeout(s.timer);
-  const delay = s.fraction * 60000 / settings.speed;
-  s.timer = setTimeout(() => step(s), Math.max(0, delay - (performance.now() - s.started)));
+  if (s.utterance) return;
+  const delay = 60000 / settings.speed - (performance.now() - s.started);
+  s.timer = setTimeout(() => step(s), Math.max(0, delay));
+}
+function speakWord(s, word) {
+  const voices = speechSynthesis.getVoices();
+  const base = word.lang.split('-')[0];
+  const script = tag => new Intl.Locale(tag).maximize().script;
+  const voice = voices.find(v => locale(v.lang) === word.lang)
+    || voices.find(v => locale(v.lang)?.split('-')[0] === base &&
+      (base !== 'zh' || !Intl.Locale || script(locale(v.lang)) === script(word.lang)))
+    || voices.find(v => locale(v.lang)?.split('-')[0] === base);
+  if (!voice && voices.length) return;
+  const u = new SpeechSynthesisUtterance(word.text);
+  u.lang = voice?.lang || word.lang;
+  if (voice) u.voice = voice;
+  u.rate = Math.min(4, Math.max(.5, settings.speed / 160));
+  s.utterance = u;
+  u.onend = u.onerror = () => {
+    if (session !== s || s.utterance !== u) return;
+    s.utterance = null;
+    schedule(s);
+  };
+  s.timer = setTimeout(() => {
+    if (session === s && s.utterance === u) {
+      speechSynthesis.cancel();
+      u.onerror();
+    }
+  }, Math.max(5000, word.text.length * 500));
+  try { speechSynthesis.speak(u); } catch { u.onerror(); }
 }
 async function step(s) {
   if (session !== s || document.hidden) return;
@@ -1325,48 +1416,37 @@ async function step(s) {
     await renderChapter(currentChapter + 1, { automatic: true });
     if (session !== s) return;
     words = indexWords();
-    s.index = s.offset = s.fraction = 0;
+    s.index = 0;
     s.previous = null;
     s.timer = setTimeout(() => step(s), 0);
     return;
   }
-  const parts = fragments(words[s.index]);
-  const part = parts.find(g => g.end > s.offset) || parts[0];
-  if (!part) {
+  const word = words[s.index], range = wordRange(word);
+  if (!range.getClientRects().length) {
     s.index++;
-    s.offset = 0;
     s.timer = setTimeout(() => step(s), 0);
     return;
   }
-  const a = s.previous && lineRect(s.previous);
-  const z = lineRect(part.range);
-  const bounds = readerEl.getBoundingClientRect();
-  if (a && z.top - a.top > 1) readerEl.scrollTop += z.top - a.top;
-  const box = lineRect(part.range);
-  if (box.top < bounds.top || box.bottom > bounds.bottom)
-    readerEl.scrollTop += box.top - bounds.top - readerEl.clientHeight / 2;
-  highlight(part.range);
-  wordIndex = s.index;
-  fragmentOffset = part.start;
+  reveal(range, s.previous);
+  highlight(range);
+  wordIndex = s.index++;
+  fragmentOffset = 0;
   save();
-  s.previous = part.range;
-  // A töredékek együtt pontosan egy szó idejét kapják.
-  const partIndex = parts.indexOf(part);
-  if (!s.offset || !s.started || partIndex === 0) {
-    s.started = performance.now();
-    s.fraction = 0;
-  }
-  s.partDuration = 1 / parts.length;
-  s.fraction += s.partDuration;
-  if (part === parts[parts.length - 1]) { s.index++; s.offset = 0; }
-  else s.offset = part.end;
-  schedule(s);
+  s.previous = range;
+  s.started = performance.now();
+  if (s.audio) speakWord(s, word);
+  if (!s.utterance) schedule(s);
 }
-play.onclick = () => {
+play.title = 'Hangos olvasás: Shift + Play vagy jobb kattintás / hosszan nyomás';
+play.oncontextmenu = event => {
+  event.preventDefault();
+  play.onclick({shiftKey:true});
+};
+play.onclick = event => {
   if (session) return stopVisual();
   if (rendering || !book || opening) return;
   if (!words) words = indexWords();
-  session = { index: wordIndex ?? (readerEl.scrollTop > 0 ? firstVisibleWord() : 0), offset: fragmentOffset };
+  session = { index: wordIndex ?? (readerEl.scrollTop > 0 ? firstVisibleWord() : 0), audio: event.shiftKey && 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window };
   play.textContent = '■ Stop';
   play.setAttribute('aria-label', 'Stop – Olvasás megállítása');
   play.setAttribute('aria-pressed', 'true');
@@ -1375,10 +1455,7 @@ play.onclick = () => {
 $('speedRange').oninput = e => {
   settings.speed = Number(e.target.value);
   applySettings();
-  if (session?.fraction && !rendering) {
-    session.started = performance.now() - (session.fraction - session.partDuration) * 60000 / settings.speed;
-    schedule(session);
-  }
+  if (session && !rendering) schedule(session);
 };
 window.addEventListener('pagehide', stopVisual);
 window.addEventListener('beforeunload', save);
@@ -1550,6 +1627,16 @@ async function displayChapter(index, opts, ticket) {
   currentChapter = index;
   wordIndex = opts.wordIndex ?? null;
   fragmentOffset = opts.fragmentOffset || 0;
+  const root = doc.documentElement;
+  contentEl.lang = locale(doc.body.lang || doc.body.getAttribute('xml:lang') ||
+    root.lang || root.getAttribute('xml:lang') || book.language) || 'hu';
+  const direction = doc.body.dir || root.dir || book.direction;
+  contentEl.dir = direction || 'auto';
+  if (!direction) {
+    for (const el of staging.querySelectorAll(blocks)) {
+      if (!el.parentElement?.closest('[dir]:not([dir="auto"])') && !el.dir) el.dir = 'auto';
+    }
+  }
   contentEl.replaceChildren(staging);
   readerEl.scrollTop = 0;
   if (opts.top) {
@@ -1593,9 +1680,27 @@ async function displayChapter(index, opts, ticket) {
   }
   if (wordIndex != null) {
     words = indexWords();
-    if (words[wordIndex]) {
-      const parts = fragments(words[wordIndex]);
-      highlight((parts.find(g => g.end > fragmentOffset) || parts[0])?.range);
+    if (opts.textOffset != null) {
+      wordIndex = words.findIndex(w => w.offset + w.text.length > opts.textOffset);
+    } else {
+      const old = legacyWords()[wordIndex];
+      let remaining = fragmentOffset;
+      for (const chunk of old?.chunks || []) {
+        if (remaining >= chunk.text.length) { remaining -= chunk.text.length; continue; }
+        wordIndex = words.findIndex(w => {
+          const last = w.chunks[w.chunks.length - 1];
+          if (last.node === chunk.node) return last.start + last.text.length > chunk.start + remaining;
+          return last.node.compareDocumentPosition(chunk.node) & Node.DOCUMENT_POSITION_PRECEDING;
+        });
+        break;
+      }
+    }
+    fragmentOffset = 0;
+    if (!words[wordIndex]) wordIndex = words.length ? words.length - 1 : null;
+    if (wordIndex != null) {
+      const range = wordRange(words[wordIndex]);
+      highlight(range);
+      reveal(range);
     }
   }
   updateProgress();
@@ -2149,7 +2254,12 @@ for (const area of [readerEl,$('bookHeading')]) {
 }
 
 applySettings();
-restore();
+restore().then(() => {
+  if (new URL(location.href).searchParams.has('_refresh')) {
+    pullText('Frissítve – többnyelvű szókiemelés és felolvasás (Shift + Play)');
+    setTimeout(() => { if (!refreshing && !pullGesture) pullNotice.hidden = true; }, 4500);
+  }
+});
 </script>
 </body>
 </html>

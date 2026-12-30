@@ -1,1 +1,149 @@
-
+<!doctype html>
+<html lang="hu"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nyx Reader 3 – EPUB-fordító</title>
+<style>body{font:1.05rem/1.55 system-ui;max-width:48rem;margin:2rem auto;padding:0 1rem}ol{columns:2}summary{cursor:pointer}pre{font-size:.87rem}</style>
+<h1>Nyx Reader 3 – EPUB-fordító</h1>
+<p>Nyiss meg egy DRM nélküli EPUB-ot vagy a mintakönyvet, majd koppints egy szóra. A kártyán megjelenik a fordítás iránya és a jelentés. A könyvben kézzel lapozhatsz, kereshetsz és könyvjelzőket használhatsz. Nincs felolvasás, időzített kiemelés vagy automatikus olvasásvezetés.</p>
+<h2>Nyelvpár és adatvédelem</h2>
+<p>A Beállítások alatt válassz forrást és célt. Két kiválasztott nyelvet a ⇄ gomb cserél fel. Az alapértelmezés a beépített magyar–angol szótárban mindkét irányban keres. Más nyelveknél az alapértelmezett cél magyar. Az automatikus felismerés a könyv nyelvjelölésére és az írásrendszerre támaszkodik. Közös írásrendszernél állítsd be kézzel a nyelvpárt. A kínai írásváltozatok külön választhatók.</p>
+<p>A magyar–angol szótár mellett 17 nyelven tíz gyakori fogalomhoz van helyi szójegyzék. A korábban tanult szavak is elérhetők. Más találatokhoz kapcsold be az online kiegészítést. A MyMemory megkapja a keresett szót, a nyelvpárt és a kerethez esetleg megadott e-mail-címet. A hálózati elérhetőség, a szolgáltató nyelvpárjai és kvótája korlátozzák a keresést. A szavak jelentése függ a szövegkörnyezettől. A találatokat érdemes ellenőrizni.</p>
+<p>Az Intl.Segmenter szóhatárai böngészőnként eltérhetnek. A tartalék mód szóközök nélküli írásnál kisebb jelcsoportokat adhat. A jobbról balra írt forrás és találat külön kap szövegirányt.</p>
+<p>Frissítéshez húzd le a lap tetejét. Az értesítés a többnyelvű fordítást és a nyelvcserét jelzi. Az azonosítók, a mentési kulcsok és a verziószám változatlanok. A webhely adatainak törlése eltávolíthatja a könyvet és a tanult szavakat.</p>
+<h2>Tesztek Chromium 156 alatt</h2>
+<p>Mind a 24 mintában betöltöttük a szótárat és ellenőriztük a könyv ↔ book találatot. Az első mintában EPUB-ból 16 nyelvpárt próbáltunk ki az angollal, mindkét irányban. A víz jelentése mind a 32 helyi próbán megjelent. Ellenőriztük az arab, héber, perzsa és urdu irányt, a japán, hagyományos kínai és thai kattintásokat, a nyelvcserét és a korábbi tanult szó visszatöltését. A második minta offline újranyitáskor is a saját azonosítóját mutatta, a másik gyorsítótár megmaradt.</p>
+<p>A MyMemory 32 élő kérése HTTP-szintű elérhetőséget vizsgált. A kapott válaszokat külön visszajátszottuk a böngészőben. Az angolról héberre érkező latin betűs találatot a program elutasította. A japán 水 szóra kapott „Wed” és az arab ماء szóra érkező „Wzfer” mutatja, hogy az írásrendszer ellenőrzése önmagában nem igazolja a jelentést. A helyi szójegyzék ezekre a szavakra elsőbbséget kap. Szimulált kvótahiba, sérült válasz, időközben bezárt kártya és külön nyelvpárokba mentett találat vizsgálata sikerült.</p>
+<details><summary>Részletes helyi és online eredmények</summary><pre dir="ltr" style="white-space:pre-wrap;overflow-wrap:anywhere">EPUB Nyx test []
+zh-CN en [&#x27;水&#x27;, &#x27;water&#x27;, &#x27;ltr&#x27;, &#x27;ltr&#x27;] []
+en zh-CN [&#x27;water&#x27;, &#x27;水&#x27;, &#x27;ltr&#x27;, &#x27;ltr&#x27;] []
+zh-TW en [&#x27;水&#x27;, &#x27;water&#x27;, &#x27;ltr&#x27;, &#x27;ltr&#x27;] []
+en zh-TW [&#x27;water&#x27;, &#x27;水&#x27;, &#x27;ltr&#x27;, &#x27;ltr&#x27;] []
+ja en [&#x27;水&#x27;, &#x27;water&#x27;, &#x27;ltr&#x27;, &#x27;ltr&#x27;] []
+en ja [&#x27;water&#x27;, &#x27;水&#x27;, &#x27;ltr&#x27;, &#x27;ltr&#x27;] []
+ko en [&#x27;물&#x27;, &#x27;water&#x27;, &#x27;ltr&#x27;, &#x27;ltr&#x27;] []
+en ko [&#x27;water&#x27;, &#x27;물&#x27;, &#x27;ltr&#x27;, &#x27;ltr&#x27;] []
+th en [&#x27;น้ำ&#x27;, &#x27;water&#x27;, &#x27;ltr&#x27;, &#x27;ltr&#x27;] []
+en th [&#x27;water&#x27;, &#x27;น้ำ&#x27;, &#x27;ltr&#x27;, &#x27;ltr&#x27;] []
+ar en [&#x27;ماء&#x27;, &#x27;water&#x27;, &#x27;ltr&#x27;, &#x27;rtl&#x27;] []
+en ar [&#x27;water&#x27;, &#x27;ماء&#x27;, &#x27;rtl&#x27;, &#x27;ltr&#x27;] []
+he en [&#x27;מים&#x27;, &#x27;water&#x27;, &#x27;ltr&#x27;, &#x27;rtl&#x27;] []
+en he [&#x27;water&#x27;, &#x27;מים&#x27;, &#x27;rtl&#x27;, &#x27;ltr&#x27;] []
+fa en [&#x27;آب&#x27;, &#x27;water&#x27;, &#x27;ltr&#x27;, &#x27;rtl&#x27;] []
+en fa [&#x27;water&#x27;, &#x27;آب&#x27;, &#x27;rtl&#x27;, &#x27;ltr&#x27;] []
+hi en [&#x27;पानी&#x27;, &#x27;water&#x27;, &#x27;ltr&#x27;, &#x27;ltr&#x27;] []
+en hi [&#x27;water&#x27;, &#x27;पानी&#x27;, &#x27;ltr&#x27;, &#x27;ltr&#x27;] []
+bn en [&#x27;জল&#x27;, &#x27;water&#x27;, &#x27;ltr&#x27;, &#x27;ltr&#x27;] []
+en bn [&#x27;water&#x27;, &#x27;জল&#x27;, &#x27;ltr&#x27;, &#x27;ltr&#x27;] []
+ur en [&#x27;پانی&#x27;, &#x27;water&#x27;, &#x27;ltr&#x27;, &#x27;rtl&#x27;] []
+en ur [&#x27;water&#x27;, &#x27;پانی&#x27;, &#x27;rtl&#x27;, &#x27;ltr&#x27;] []
+lo en [&#x27;ນ້ຳ&#x27;, &#x27;water&#x27;, &#x27;ltr&#x27;, &#x27;ltr&#x27;] []
+en lo [&#x27;water&#x27;, &#x27;ນ້ຳ&#x27;, &#x27;ltr&#x27;, &#x27;ltr&#x27;] []
+km en [&#x27;ទឹក&#x27;, &#x27;water&#x27;, &#x27;ltr&#x27;, &#x27;ltr&#x27;] []
+en km [&#x27;water&#x27;, &#x27;ទឹក&#x27;, &#x27;ltr&#x27;, &#x27;ltr&#x27;] []
+my en [&#x27;ရေ&#x27;, &#x27;water&#x27;, &#x27;ltr&#x27;, &#x27;ltr&#x27;] []
+en my [&#x27;water&#x27;, &#x27;ရေ&#x27;, &#x27;ltr&#x27;, &#x27;ltr&#x27;] []
+ru en [&#x27;вода&#x27;, &#x27;water&#x27;, &#x27;ltr&#x27;, &#x27;ltr&#x27;] []
+en ru [&#x27;water&#x27;, &#x27;вода&#x27;, &#x27;ltr&#x27;, &#x27;ltr&#x27;] []
+hu en [&#x27;víz&#x27;, &#x27;water; aqua, aquae&#x27;, &#x27;ltr&#x27;, &#x27;ltr&#x27;] []
+en hu [&#x27;water&#x27;, &#x27;víz; öntöz; itat; vízi; felönt; ivóvíz; kútvíz; ár&#x27;, &#x27;ltr&#x27;, &#x27;ltr&#x27;] []
+click ja 本 本
+click zh-TW 喜歡 喜歡
+click th หนังสือ หนังสือ
+reload [&#x27;hu&#x27;, &#x27;en&#x27;, &#x27;Nyx test&#x27;, {&#x27;head&#x27;: &#x27;nyx&#x27;, &#x27;senses&#x27;: &#x27;legacy&#x27;}]
+OK []
+Frissítés Frissítés
+MyMemory válaszok a böngészőben
+zh-CN en {&#x27;text&#x27;: &#x27;Water&#x27;}
+en zh-CN {&#x27;text&#x27;: &#x27;水&#x27;}
+zh-TW en {&#x27;text&#x27;: &#x27;Water&#x27;}
+en zh-TW {&#x27;text&#x27;: &#x27;水&#x27;}
+ja en {&#x27;text&#x27;: &#x27;Wed&#x27;}
+en ja {&#x27;text&#x27;: &#x27;水&#x27;}
+ko en {&#x27;text&#x27;: &#x27;water&#x27;}
+en ko {&#x27;text&#x27;: &#x27;물&#x27;}
+th en {&#x27;text&#x27;: &#x27;Water&#x27;}
+en th {&#x27;text&#x27;: &#x27;น้ำ&#x27;}
+ar en {&#x27;text&#x27;: &#x27;Wzfer&#x27;}
+en ar {&#x27;text&#x27;: &#x27;الشرب&#x27;}
+he en {&#x27;text&#x27;: &#x27;Water!&#x27;}
+en he {&#x27;error&#x27;: True}
+fa en {&#x27;text&#x27;: &#x27;Water&#x27;}
+en fa {&#x27;text&#x27;: &#x27;آب&#x27;}
+hi en {&#x27;text&#x27;: &#x27;water&#x27;}
+en hi {&#x27;text&#x27;: &#x27;पानी&#x27;}
+bn en {&#x27;text&#x27;: &#x27;Water&#x27;}
+en bn {&#x27;text&#x27;: &#x27;জল&#x27;}
+ur en {&#x27;text&#x27;: &#x27;Water&#x27;}
+en ur {&#x27;text&#x27;: &#x27;پانی&#x27;}
+lo en {&#x27;text&#x27;: &#x27;Water&#x27;}
+en lo {&#x27;text&#x27;: &#x27;ນ້ຳ&#x27;}
+km en {&#x27;text&#x27;: &#x27;Water&#x27;}
+en km {&#x27;text&#x27;: &#x27;ទឹក\u200b&#x27;}
+my en {&#x27;text&#x27;: &#x27;Water&#x27;}
+en my {&#x27;text&#x27;: &#x27;ရေလောင်းပေးသည်&#x27;}
+ru en {&#x27;text&#x27;: &#x27;water&#x27;}
+en ru {&#x27;text&#x27;: &#x27;вода&#x27;}
+hu en {&#x27;text&#x27;: &#x27;water&#x27;}
+en hu {&#x27;text&#x27;: &#x27;víz&#x27;}
+Hibák és késői válasz
+OK
+</pre><pre dir="ltr" style="white-space:pre-wrap;overflow-wrap:anywhere">reload [True, &#x27;Frissítés&#x27;]
+offline Program ID : 338d379d41325e60
+OK
+</pre><h3>A szolgáltató nyers találatai</h3><pre dir="ltr" style="white-space:pre-wrap;overflow-wrap:anywhere">zh-CN en 水 200 Water
+en zh-CN water 200 水
+zh-TW en 水 200 Water
+en zh-TW water 200 水
+ja en 水 200 Wed
+en ja water 200 水
+ko en 물 200 water
+en ko water 200 물
+th en น้ำ 200 Water
+en th water 200 น้ำ
+ar en ماء 200 Wzfer
+en ar water 200 الشرب
+he en מים 200 Water!
+en he water 200 zodiac symbol for Pices
+fa en آب 200 Water
+en fa water 200 آب
+hi en पानी 200 water
+en hi water 200 पानी
+bn en জল 200 Water
+en bn water 200 জল
+ur en پانی 200 Water
+en ur water 200 پانی
+lo en ນ້ຳ 200 Water
+en lo water 200 ນ້ຳ
+km en ទឹក 200 Water
+en km water 200 ទឹក​
+my en ရေ 200 Water
+en my water 200 ရေလောင်းပေးသည်
+ru en вода 200 water
+en ru water 200 вода
+hu en víz 200 water
+en hu water 200 víz
+</pre></details>
+<h2>Fordítók</h2><ol><li><a href="sample1.html">1. minta</a></li>
+<li><a href="sample2.html">2. minta</a></li>
+<li><a href="sample3.html">3. minta</a></li>
+<li><a href="sample4.html">4. minta</a></li>
+<li><a href="sample5.html">5. minta</a></li>
+<li><a href="sample6.html">6. minta</a></li>
+<li><a href="sample7.html">7. minta</a></li>
+<li><a href="sample8.html">8. minta</a></li>
+<li><a href="sample9.html">9. minta</a></li>
+<li><a href="sample10.html">10. minta</a></li>
+<li><a href="sample11.html">11. minta</a></li>
+<li><a href="sample12.html">12. minta</a></li>
+<li><a href="sample13.html">13. minta</a></li>
+<li><a href="sample14.html">14. minta</a></li>
+<li><a href="sample15.html">15. minta</a></li>
+<li><a href="sample16.html">16. minta</a></li>
+<li><a href="sample17.html">17. minta</a></li>
+<li><a href="sample18.html">18. minta</a></li>
+<li><a href="sample19.html">19. minta</a></li>
+<li><a href="sample20.html">20. minta</a></li>
+<li><a href="sample21.html">21. minta</a></li>
+<li><a href="sample22.html">22. minta</a></li>
+<li><a href="sample23.html">23. minta</a></li>
+<li><a href="sample24.html">24. minta</a></li>
+</ol></html>

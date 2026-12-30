@@ -9,26 +9,29 @@ self.addEventListener("install", event => {
   })());
 });
 
+// A többi minta könyvmentései ugyanazon az originen találhatók.
 self.addEventListener("activate", event => {
-  event.waitUntil((async () => {
-    const keys = await caches.keys();
-    await Promise.all(keys.filter(k => k !== cacheName).map(k => caches.delete(k)));
-    await self.clients.claim();
-  })());
+  event.waitUntil(self.clients.claim());
 });
 
 self.addEventListener("fetch", event => {
-  if (event.request.method !== "GET") return;
+  const request = event.request;
+  const url = new URL(request.url);
+  // Az API-kérésekben e-mail is lehet. Csak saját alkalmazásfájlokat tárolunk.
+  if (request.method !== "GET" || url.origin !== self.location.origin ||
+      !['document','manifest','image'].includes(request.destination)) return;
   event.respondWith((async () => {
     const cache = await caches.open(cacheName);
     try {
-      const fresh = await fetch(event.request);
-      if (fresh.ok) cache.put(event.request, fresh.clone());
+      const fresh = await fetch(request, {cache:'no-cache'});
+      if (fresh.ok) {
+        try { await cache.put(url.origin + url.pathname, fresh.clone()); } catch {}
+      }
       return fresh;
-    } catch (e) {
-      const hit = await cache.match(event.request, { ignoreSearch: true });
+    } catch (error) {
+      const hit = await cache.match(request, {ignoreSearch:true});
       if (hit) return hit;
-      return cache.match("./sample1.html");
+      throw error;
     }
   })());
 });
