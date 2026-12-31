@@ -4,7 +4,7 @@ $PSNativeCommandUseErrorActionPreference=$true
 $work=New-Item -ItemType Directory -Path (Join-Path $env:TEMP ([guid]::NewGuid()))
 $out="$work\app"
 dotnet publish "$PSScriptRoot\Nyx.csproj" -c Release -o $out
-$page=(Invoke-WebRequest https://developer.microsoft.com/en-us/microsoft-edge/webview2/).Content
+$page=(Invoke-WebRequest https://developer.microsoft.com/en-us/microsoft-edge/webview2/).Content.Replace('\u002F','/')
 $links=[regex]::Matches($page,'https://[^"''<>\s]+?\.x64\.cab') | ForEach-Object Value | Where-Object { $_ -match '^https://[^/]+\.microsoft\.com/.+Microsoft\.WebView2\.FixedVersionRuntime\.' }
 if (!$links) {
   [regex]::Matches($page,'.{0,70}(FixedVersionRuntime|\.cab|edgeupdates|download-api).{0,100}') | Select-Object -First 8 -ExpandProperty Value
@@ -30,7 +30,7 @@ $img=[Drawing.Image]::FromFile("$out\web\icons\icon-192.png")
 }
 $img.Dispose()
 $sdk=(Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\makeappx.exe" | Sort-Object FullName -Descending | Select-Object -First 1).DirectoryName
-& "$sdk\makeappx.exe" pack /d $out /p Nyx.msix /o
+& "$sdk\makeappx.exe" pack /d $out /p Nyx.msix /o | Select-Object -Last 12
 $cert=New-SelfSignedCertificate -Type Custom -Subject 'CN=Hexa' -KeyUsage DigitalSignature -KeyExportPolicy NonExportable -CertStoreLocation Cert:\CurrentUser\My -TextExtension @('2.5.29.37={text}1.3.6.1.5.5.7.3.3','2.5.29.19={text}')
 Export-Certificate -Cert $cert -FilePath Nyx.cer | Out-Null
 & "$sdk\signtool.exe" sign /sha1 $cert.Thumbprint /fd SHA256 Nyx.msix
