@@ -31,9 +31,17 @@ $img=[Drawing.Image]::FromFile("$out\web\icons\icon-192.png")
 $img.Dispose()
 $sdk=(Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\makeappx.exe" | Sort-Object FullName -Descending | Select-Object -First 1).DirectoryName
 & "$sdk\makeappx.exe" pack /d $out /p Nyx.msix /o | Select-Object -Last 12
-$cert=New-SelfSignedCertificate -Type Custom -Subject 'CN=Hexa' -KeyUsage DigitalSignature -KeyExportPolicy NonExportable -CertStoreLocation Cert:\CurrentUser\My -TextExtension @('2.5.29.37={text}1.3.6.1.5.5.7.3.3','2.5.29.19={text}')
+$cert=New-SelfSignedCertificate -Type CodeSigningCert -HashAlgorithm SHA256 -KeyLength 3072 -Subject 'CN=Hexa' -KeyUsage DigitalSignature -KeyExportPolicy NonExportable -CertStoreLocation Cert:\CurrentUser\My -TextExtension '2.5.29.19={text}CA=false'
 Export-Certificate -Cert $cert -FilePath Nyx.cer | Out-Null
 & "$sdk\signtool.exe" sign /sha1 $cert.Thumbprint /fd SHA256 Nyx.msix
-Import-Certificate -FilePath Nyx.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
+$hash=(Get-FileHash Nyx.msix).Hash
+$thumb=$cert.Thumbprint
+$cerHash=(Get-FileHash Nyx.cer).Hash
+Write-Host "MSIX=$hash CER=$cerHash Thumbprint=$thumb"
+(Get-Content "$PSScriptRoot\README.md" -Raw).Replace('@THUMB@',$thumb).Replace('@HASH@',$hash).Replace('@CER@',$cerHash) | Set-Content README.txt -Encoding utf8BOM
+(Get-Content "$PSScriptRoot\Install.ps1" -Raw).Replace('@THUMB@',$thumb).Replace('@HASH@',$hash).Replace('@CER@',$cerHash) | Set-Content Install.ps1 -Encoding utf8BOM
+Remove-Item "Cert:\CurrentUser\My\$thumb" -DeleteKey
+$env:NYX_THUMB=$thumb
+powershell.exe -NoProfile -File "$PSScriptRoot\Test.ps1"
 & "$sdk\signtool.exe" verify /pa Nyx.msix
-Write-Host "Bytes=$((Get-Item Nyx.msix).Length) SHA256=$((Get-FileHash Nyx.msix).Hash) Certificate=$($cert.Thumbprint)"
+Get-Item Nyx.msix,Nyx.cer,README.txt,Install.ps1 | ForEach-Object { Write-Host "SIZE $($_.Name) $($_.Length)" }
