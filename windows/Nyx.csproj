@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+ <PropertyGroup>
+  <OutputType>WinExe</OutputType>
+  <TargetFramework>net10.0-windows</TargetFramework>
+  <UseWPF>true</UseWPF>
+  <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+  <SelfContained>true</SelfContained>
+  <ApplicationIcon>../nyx/reader/icons/nyx-reader.ico</ApplicationIcon>
+ </PropertyGroup>
+ <ItemGroup>
+  <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.3537.50"/>
+  <Content Include="../nyx/reader/2/1/**/*" Link="web/2/1/%(RecursiveDir)%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest"/>
+  <Content Include="../nyx/reader/icons/**/*" Link="web/icons/%(RecursiveDir)%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest"/>
+ </ItemGroup>
+</Project>

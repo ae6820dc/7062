@@ -1,0 +1,24 @@
+<Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10" xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10" xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities" IgnorableNamespaces="uap rescap">
+ <Identity Name="Hexa.NyxReader" Publisher="CN=Hexa" Version="1.0.0.0" ProcessorArchitecture="x64"/>
+ <Properties><DisplayName>Nyx Reader</DisplayName><PublisherDisplayName>Hexa</PublisherDisplayName><Logo>Logo.png</Logo></Properties>
+ <Dependencies><TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0" MaxVersionTested="10.0.26100.0"/></Dependencies>
+ <Resources><Resource Language="hu-HU"/></Resources>
+ <Applications><Application Id="NyxReader" Executable="Nyx.exe" EntryPoint="Windows.FullTrustApplication">
+ <uap:VisualElements DisplayName="Nyx Reader" Description="Hexa Program ID 232737a9916cd41f" BackgroundColor="transparent" Square44x44Logo="Small.png" Square150x150Logo="Tile.png"/>
+ <Extensions><uap:Extension Category="windows.fileTypeAssociation"><uap:FileTypeAssociation Name="nyxbooks"><uap:SupportedFileTypes>
+ <uap:FileType>.epub</uap:FileType>
+ <uap:FileType>.pdf</uap:FileType>
+ <uap:FileType>.mobi</uap:FileType>
+ <uap:FileType>.azw</uap:FileType>
+ <uap:FileType>.azw3</uap:FileType>
+ <uap:FileType>.prc</uap:FileType>
+ <uap:FileType>.fb2</uap:FileType>
+ <uap:FileType>.txt</uap:FileType>
+ <uap:FileType>.html</uap:FileType>
+ <uap:FileType>.htm</uap:FileType>
+ <uap:FileType>.xhtml</uap:FileType>
+ <uap:FileType>.docx</uap:FileType>
+ </uap:SupportedFileTypes></uap:FileTypeAssociation></uap:Extension></Extensions>
+ </Application></Applications>
+ <Capabilities><rescap:Capability Name="runFullTrust"/></Capabilities>
+</Package>
