@@ -1,0 +1,114 @@
+using System.Runtime.InteropServices;
+using System;
+using System.IO;
+using System.Diagnostics;
+using System.Reflection;
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
+using System.Windows.Forms;
+using System.Text;
+using System.ComponentModel;
+
+static class Setup {
+    const string Thumb = "@THUMB@";
+    const string Title = "Nyx Reader 1.0.1.0";
+    static string step = "A fájlok ellenőrzése";
+
+    static Stream Resource(string name) {
+        return Assembly.GetExecutingAssembly().GetManifestResourceStream(name);
+    }
+
+    static void Check(Stream data, string expected) {
+        using (var sha = SHA256.Create()) {
+            if (BitConverter.ToString(sha.ComputeHash(data)).Replace("-", "") != expected)
+                throw new InvalidDataException("Sérült telepítő. Töltse le újra.");
+        }
+    }
+
+    static X509Certificate2 Certificate() {
+        using (var source = Resource("Nyx.cer"))
+        using (var bytes = new MemoryStream()) {
+            source.CopyTo(bytes);
+            bytes.Position = 0;
+            Check(bytes, "@CER@");
+            var cert = new X509Certificate2(bytes.ToArray());
+            if (cert.Thumbprint != Thumb || cert.Subject != "CN=Hexa" ||
+                DateTime.Now < cert.NotBefore || DateTime.Now > cert.NotAfter)
+                throw new CryptographicException("Érvénytelen tanúsítvány. Ellenőrizze a rendszerórát.");
+            return cert;
+        }
+    }
+
+    static int Trust(X509Certificate2 cert, bool helper) {
+        step = "A tanúsítvány telepítése";
+        var store = new X509Store(StoreName.TrustedPeople, StoreLocation.LocalMachine);
+        try {
+            store.Open(helper ? OpenFlags.ReadWrite : OpenFlags.ReadOnly);
+            if (store.Certificates.Contains(cert)) return 0;
+            if (helper) {
+                store.Add(cert);
+                return 0;
+            }
+        } finally { store.Close(); }
+        var start = new ProcessStartInfo(Application.ExecutablePath, "--trust");
+        start.UseShellExecute = true;
+        start.Verb = "runas";
+        using (var child = Process.Start(start)) {
+            child.WaitForExit();
+            return child.ExitCode;
+        }
+    }
+
+    static void Install(string path) {
+        step = "Az aláírás ellenőrzése és az alkalmazás telepítése";
+        var system = Environment.SystemDirectory;
+        var start = new ProcessStartInfo(Path.Combine(system, @"WindowsPowerShell\v1.0\powershell.exe"),
+            "-NoLogo -NoProfile -NonInteractive -EncodedCommand @COMMAND@");
+        start.UseShellExecute = false;
+        start.WorkingDirectory = system;
+        start.CreateNoWindow = true;
+        start.RedirectStandardOutput = true;
+        start.StandardOutputEncoding = Encoding.UTF8;
+        start.EnvironmentVariables["NYX_PACKAGE"] = path;
+        start.EnvironmentVariables["PSModulePath"] = Path.Combine(system, @"WindowsPowerShell\v1.0\Modules");
+        using (var child = Process.Start(start)) {
+            string result = child.StandardOutput.ReadToEnd().Trim();
+            child.WaitForExit();
+            if (child.ExitCode != 0 || result != "OK")
+                throw new ExternalException(result, child.ExitCode == 0 ? unchecked((int)0x80004005) : child.ExitCode);
+        }
+    }
+
+    [STAThread]
+    static int Main(string[] args) {
+        bool helper = Array.IndexOf(args, "--trust") >= 0;
+        bool test = Array.IndexOf(args, "--test") >= 0;
+        string path = null;
+        try {
+            var cert = Certificate();
+            if (helper) return Trust(cert, true);
+            path = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".msix");
+            using (var source = Resource("Nyx.msix"))
+            using (var output = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                source.CopyTo(output);
+            using (var input = File.OpenRead(path)) {
+                Check(input, "@HASH@");
+                int code = Trust(cert, false);
+                if (code != 0) throw new ExternalException("A Windows nem tudta importálni a tanúsítványt.", code);
+                Install(path);
+            }
+            if (!test) MessageBox.Show("A Nyx Reader telepítése sikerült. A Start menüből indíthatja.", Title,
+                MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return 0;
+        } catch (Exception e) {
+            var win = e as Win32Exception;
+            int code = win == null ? e.HResult : win.NativeErrorCode;
+            string message = step + " sikertelen.\r\nHibakód: 0x" + code.ToString("X8") + "\r\n" + e.Message;
+            if (test) Console.Error.WriteLine(message);
+            else if (!helper) MessageBox.Show(message, Title, MessageBoxButtons.OK, MessageBoxIcon.Error);
+            return code;
+        } finally {
+            if (path != null) try { File.Delete(path); } catch (IOException) {} catch (UnauthorizedAccessException) {}
+        }
+    }
+}

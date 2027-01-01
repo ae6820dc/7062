@@ -38,10 +38,13 @@ $hash=(Get-FileHash Nyx.msix).Hash
 $thumb=$cert.Thumbprint
 $cerHash=(Get-FileHash Nyx.cer).Hash
 Write-Host "MSIX=$hash CER=$cerHash Thumbprint=$thumb"
-(Get-Content "$PSScriptRoot\README.md" -Raw).Replace('@THUMB@',$thumb).Replace('@HASH@',$hash).Replace('@CER@',$cerHash) | Set-Content README.txt -Encoding utf8BOM
-(Get-Content "$PSScriptRoot\Install.ps1" -Raw).Replace('@THUMB@',$thumb).Replace('@HASH@',$hash).Replace('@CER@',$cerHash) | Set-Content Install.ps1 -Encoding utf8BOM
-Remove-Item "Cert:\CurrentUser\My\$thumb" -DeleteKey
+
+$deploy=(Get-Content "$PSScriptRoot\Deploy.ps1" -Raw -Encoding utf8).Replace('@THUMB@',$thumb)
+$command=[Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($deploy))
+(Get-Content "$PSScriptRoot\Setup.cs.in" -Raw).Replace('@COMMAND@',$command).Replace('@THUMB@',$thumb).Replace('@HASH@',$hash).Replace('@CER@',$cerHash) | Set-Content "$work\Setup.cs" -Encoding utf8BOM
+& "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /platform:x64 /out:Nyx-Setup.exe /win32icon:"$PSScriptRoot\..\nyx\reader\icons\nyx-reader.ico" /resource:Nyx.msix,Nyx.msix /resource:Nyx.cer,Nyx.cer "$work\Setup.cs"
 $env:NYX_THUMB=$thumb
 powershell.exe -NoProfile -File "$PSScriptRoot\Test.ps1"
 & "$sdk\signtool.exe" verify /pa Nyx.msix
-Get-Item Nyx.msix,Nyx.cer,README.txt,Install.ps1 | ForEach-Object { Write-Host "SIZE $($_.Name) $($_.Length)" }
+Remove-Item "Cert:\LocalMachine\TrustedPeople\$thumb"
+Write-Host "SIZE Nyx-Setup.exe $((Get-Item Nyx-Setup.exe).Length) SHA256 $((Get-FileHash Nyx-Setup.exe).Hash)"

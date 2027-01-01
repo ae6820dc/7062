@@ -27,8 +27,4 @@ jobs:
           retention-days: 30
           if-no-files-found: error
           compression-level: 0
-          path: |
-            Nyx.msix
-            Nyx.cer
-            README.txt
-            Install.ps1
+          path: Nyx-Setup.exe
