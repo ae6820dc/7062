@@ -1,4 +1,4 @@
-# Nyx Reader • Microsoft Store • 1.0.5.0
+# Nyx Reader • Microsoft Store • 1.0.6.0
 
 A Partner Centerben a **9N8H9BKHR6B7** terméket használd. A csomag x64-es, magyar kezelőfelületű, Windows 10 2004 (19041) vagy újabb asztali Windowsra készült. A Store-azonosító eltér a Hexa.NyxReader tesztkiadásétól. A kettő külön alkalmazásként települhet, a mentések átvitele nincs tesztelve.
 
@@ -13,7 +13,7 @@ A Partner Centerben a **9N8H9BKHR6B7** terméket használd. A csomag x64-es, mag
 
 ## Beküldés előtt
 
-- A Nyx-Store-x64 artifact ZIP-ből az **aláíratlan Nyx-Reader-Store-1.0.5.0-x64.msix** fájlt kell kiválasztani. A Nyx-Setup.exe külön, helyi tesztkiadás. A Store-fájlhoz ne importálj tanúsítványt.
+- A Nyx-Store-x64 artifact ZIP-ből az **aláíratlan Nyx-Reader-Store-1.0.6.0-x64.msix** fájlt kell kiválasztani. A Nyx-Setup.exe külön, helyi tesztkiadás. A Store-fájlhoz ne importálj tanúsítványt.
 - A [magyar](listing-hu.md) és [angol](listing-en.md) szöveg a megfelelő nyelvi adatlaphoz készült. A képek a [screenshots](screenshots/) mappában vannak. Az angol leírás nem jelent angol kezelőfelületet.
 - A régi mintakönyv terjesztési engedélyét a repó nem igazolta. A Windows-kiadáshoz új magyar történet készült, [Az éjszakai térkép](sample.json). A fordítás a webes forrás változtatása nélkül cseréli a beágyazott mintát, és az egyéb webes mintákat is kihagyja. A megjelenítéshez szükséges könyvtárak licencfájljai a csomagban maradnak.
 - Add meg a fejlesztő támogatási elérhetőségét. A [kétnyelvű adatvédelmi oldalt](privacy.html) tedd közzé bejelentkezés nélkül elérhető HTTPS-címen, és ezt add meg a Partner Centerben. Ellenőrizd a helyi adatok törlését a Store-telepítéssel is.

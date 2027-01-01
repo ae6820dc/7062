@@ -7,8 +7,6 @@
   info.innerHTML = `
     <button class="nav-btn" type="button">Önkéntes támogatás · 1,99 €</button>
     <div class="badge" hidden>☾ ✦ &nbsp; Nyx támogató</div>
-    <div class="offer">Egyszeri vásárlás · Nyx éjféli ibolyakék téma és támogatói jelvény</div>
-    <div>Minden olvasási funkció ingyenes.</div>
     <div>Program ID : ${programId}</div>`;
   panel.append(info);
   const buy = info.querySelector('button');
@@ -79,7 +77,7 @@
     if (data.price) buy.textContent = 'Önkéntes támogatás · ' + data.price;
     if (typeof data.owned !== 'boolean') return;
     owned = data.owned;
-    buy.hidden = info.querySelector('.offer').hidden = owned;
+    buy.hidden = owned;
     moon.hidden = info.querySelector('.badge').hidden = !owned;
     sync();
   });

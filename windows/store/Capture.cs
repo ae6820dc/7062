@@ -36,7 +36,7 @@ static class Capture {
         await Save("02-reading");
         await core.ExecuteScriptAsync("document.getElementById('settingsBtn').click()");
         await Wait("!!document.querySelector('#nyxInfo button').offsetWidth && document.getElementById('nyxMoon').hidden");
-        await Wait("document.querySelector('#nyxInfo button').textContent.includes('1,99 €')");
+        await Wait("document.getElementById('nyxInfo').innerText.trim().split(/\\s*\\n+\\s*/).join('|') === 'Önkéntes támogatás · 1,99 €|Program ID : 232737a9916cd41f'");
         await Save("03-settings");
         // Test a positive license response only in the separate screenshot build.
         core.PostWebMessageAsJson("{\"owned\":true}");
