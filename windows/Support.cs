@@ -53,29 +53,29 @@ sealed class Support(Window owner, CoreWebView2 web) {
         void Tell(string text) {
             if (owner.IsVisible) MessageBox.Show(owner, text, "Nyx Reader", MessageBoxButton.OK, MessageBoxImage.Information);
         }
-        const string unavailable = "Köszönjük az érdeklődést! A támogatói csomag a Microsoft Store-verzióban vásárolható meg, amint elérhető. Minden olvasási funkció ingyenes.";
+        const string unavailable = "Thank you for your interest! The Supporter Pack is available through the Microsoft Store edition when the Store is online. All reading features are free.";
         bool started = false;
         try {
             var store = Context();
             if (store == null) { Tell(unavailable); return; }
-            if (await RefreshLicense(store)) { Tell("A támogatói téma és a jelvény már elérhető."); return; }
+            if (await RefreshLicense(store)) { Tell("You already have the supporter theme and badge."); return; }
             var item = await FindProduct(store);
             if (item == null) { Tell(unavailable); return; }
             if (!owner.IsVisible || MessageBox.Show(owner,
-                $"Nyx éjféli ibolyakék téma és támogatói jelvény. Egyszeri vásárlás a Microsoft Store-ban ({item.Price.FormattedPrice}). Folytatja?",
+                $"Get the Nyx Midnight Violet theme and supporter badge for {item.Price.FormattedPrice}. This is a one-time Microsoft Store purchase. Continue?",
                 "Nyx Reader", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
             started = true;
             var result = await store.RequestPurchaseAsync(AddOnStoreId);
             switch (result.Status) {
                 case StorePurchaseStatus.Succeeded:
                 case StorePurchaseStatus.AlreadyPurchased:
-                    Tell(await RefreshLicense(store) ? "Köszönjük a támogatást! A témát a Beállításokban választhatja ki."
-                        : "A licenc még nem frissült. Indítsa újra az olvasót. Ne vásárolja meg újra.");
+                    Tell(await RefreshLicense(store) ? "Thank you for your support! Choose your new theme in Settings."
+                        : "Your license has not updated yet. Restart Nyx Reader. Do not purchase again.");
                     break;
-                case StorePurchaseStatus.NotPurchased: Tell("Nem történt vásárlás."); break;
-                default: Tell("A Store nem igazolta a vásárlást. Ellenőrizze a rendelési előzményeket."); break;
+                case StorePurchaseStatus.NotPurchased: Tell("No purchase was made."); break;
+                default: Tell("The Store did not confirm the purchase. Check your order history."); break;
             }
-        } catch (Exception) { Tell(started ? "A licencet nem sikerült ellenőrizni. Ellenőrizze a rendelési előzményeket, majd indítsa újra az olvasót." : unavailable); }
+        } catch (Exception) { Tell(started ? "Could not verify the license. Check your order history and restart Nyx Reader." : unavailable); }
         finally { busy = false; }
     }
 }

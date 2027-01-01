@@ -1,6 +1,6 @@
-# Nyx Reader • Microsoft Store • 1.0.6.0
+# Nyx Reader • Microsoft Store • 1.0.7.0
 
-A Partner Centerben a **9N8H9BKHR6B7** terméket használd. A csomag x64-es, magyar kezelőfelületű, Windows 10 2004 (19041) vagy újabb asztali Windowsra készült. A Store-azonosító eltér a Hexa.NyxReader tesztkiadásétól. A kettő külön alkalmazásként települhet, a mentések átvitele nincs tesztelve.
+A Partner Centerben a **9N8H9BKHR6B7** terméket használd. A csomag x64-es, angol kezelőfelületű, Windows 10 2004 (19041) vagy újabb asztali Windowsra készült. A Store-azonosító eltér a Hexa.NyxReader tesztkiadásétól. A kettő külön alkalmazásként települhet, a mentések átvitele nincs tesztelve.
 
 | Mező | Érték |
 |---|---|
@@ -13,9 +13,9 @@ A Partner Centerben a **9N8H9BKHR6B7** terméket használd. A csomag x64-es, mag
 
 ## Beküldés előtt
 
-- A Nyx-Store-x64 artifact ZIP-ből az **aláíratlan Nyx-Reader-Store-1.0.6.0-x64.msix** fájlt kell kiválasztani. A Nyx-Setup.exe külön, helyi tesztkiadás. A Store-fájlhoz ne importálj tanúsítványt.
-- A [magyar](listing-hu.md) és [angol](listing-en.md) szöveg a megfelelő nyelvi adatlaphoz készült. A képek a [screenshots](screenshots/) mappában vannak. Az angol leírás nem jelent angol kezelőfelületet.
-- A régi mintakönyv terjesztési engedélyét a repó nem igazolta. A Windows-kiadáshoz új magyar történet készült, [Az éjszakai térkép](sample.json). A fordítás a webes forrás változtatása nélkül cseréli a beágyazott mintát, és az egyéb webes mintákat is kihagyja. A megjelenítéshez szükséges könyvtárak licencfájljai a csomagban maradnak.
+- A Nyx-Store-x64 artifact ZIP-ből az **aláíratlan Nyx-Reader-Store-1.0.7.0-x64.msix** fájlt kell kiválasztani. A Nyx-Setup.exe külön, helyi tesztkiadás. A Store-fájlhoz ne importálj tanúsítványt.
+- A [magyar](listing-hu.md) és [angol](listing-en.md) szöveg a megfelelő nyelvi adatlaphoz készült. A képek a [screenshots](screenshots/) mappában vannak. A felület kizárólag angol.
+- A régi mintakönyv terjesztési engedélyét a repó nem igazolta. A Windows-kiadáshoz új magyar történet készült, [The Night Map](sample.json). A fordítás a webes forrás változtatása nélkül cseréli a beágyazott mintát, és az egyéb webes mintákat is kihagyja. A megjelenítéshez szükséges könyvtárak licencfájljai a csomagban maradnak.
 - Add meg a fejlesztő támogatási elérhetőségét. A [kétnyelvű adatvédelmi oldalt](privacy.html) tedd közzé bejelentkezés nélkül elérhető HTTPS-címen, és ezt add meg a Partner Centerben. Ellenőrizd a helyi adatok törlését a Store-telepítéssel is.
 - Ellenőrizd a piaci beállításokat, a korhatárkérdéseket, az ikonokat, a csomagellenőrzés és a Windows App Certification Kit eredményét. A Store által aláírt próbakiadással teszteld a telepítést, a fájltársítást és a mentést.
 
@@ -58,4 +58,4 @@ A tényleges kérdéseket és a végső tartalmat a kiadó ellenőrizze. A besor
 
 ## Notes for certification
 
-Nyx Reader is a packaged WPF desktop application. It needs runFullTrust for the Win32 host, local file activation and its bundled WebView2 runtime. It does not require elevation. No login is needed. Choose “Mintakönyv” to open the built-in sample. Use “Következő” to advance or “Aa” to open reading settings. All reading features are free. The optional Durable add-on grants the “Nyx éjféli ibolyakék” theme and a supporter badge in Settings. Select “Önkéntes támogatás” for the Microsoft Store purchase flow. Once licensed, select the new theme under “Téma”. No subscription is required.
+Nyx Reader is a packaged WPF desktop application. It needs runFullTrust for the Win32 host, local file activation and its bundled WebView2 runtime. It does not require elevation. No login is needed. Choose “Sample book” to open the built-in sample. Use “Next” to advance or “Aa” to open reading settings. All reading features are free. The optional Durable add-on grants the “Nyx Midnight Violet” theme and a supporter badge in Settings. Select “Support Nyx Reader” for the Microsoft Store purchase flow. Once licensed, select the new theme under “Theme”. No subscription is required.

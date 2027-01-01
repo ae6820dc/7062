@@ -36,14 +36,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $ids = gh api repos/$env:GITHUB_REPOSITORY/actions/runs/53119242595/artifacts --jq '.artifacts[] | select(.expired == false) | .id'
+          $ids = gh api repos/$env:GITHUB_REPOSITORY/actions/runs/53167124470/artifacts --jq '.artifacts[] | select(.expired == false) | .id'
           if ($LASTEXITCODE) { throw 'Artifact lookup failed' }
-          if ($ids -contains '18393857010') { 'available=true' >> $env:GITHUB_OUTPUT } else { Write-Warning 'Legacy artifact expired, skipping upgrade test' }
+          if ($ids -contains '18413271585') { 'available=true' >> $env:GITHUB_OUTPUT } else { Write-Warning 'Legacy artifact expired, skipping upgrade test' }
       - uses: actions/download-artifact@v4
         if: steps.legacy.outputs.available == 'true'
         with:
           github-token: ${{ github.token }}
-          run-id: 53119242595
+          run-id: 53167124470
           name: Nyx-Windows-x64
           path: previous
       - shell: pwsh

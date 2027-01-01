@@ -2,7 +2,7 @@
 
 ## Rövid leírás
 
-Olvass saját könyveket magyar felületen. Keress a szövegben, tegyél könyvjelzőket, és folytasd az olvasást ott, ahol abbahagytad.
+Olvass saját könyveket angol felületen. Keress a szövegben, tegyél könyvjelzőket, és folytasd az olvasást ott, ahol abbahagytad.
 
 ## Hosszú leírás
 
@@ -14,7 +14,7 @@ Válassz világos, szépia vagy sötét témát. Állítsd be a betűméretet, a
 
 A Nyx Reader másolásvédelem nélküli EPUB, PDF, MOBI, AZW, AZW3, PRC, FB2, TXT, HTML, XHTML és DOCX fájlokat kezel. A megjelenés a forrásfájltól függ. Összetett tördelésű dokumentumoknál eltérhet az eredetitől.
 
-A kezelőfelület magyar nyelvű. Minden olvasási funkció ingyenes. A választható támogatói csomag egyszeri, alkalmazáson belüli vásárlással érhető el. Két extrát ad, a Holdat és csillagokat idéző Nyx éjféli ibolyakék témát és egy támogatói jelvényt a Beállításokban. Nincs előfizetés.
+A kezelőfelület angol nyelvű. A mintakönyv története magyar, a fejezetcímek angolul jelennek meg. Minden olvasási funkció ingyenes. A választható támogatói csomag egyszeri, alkalmazáson belüli vásárlással érhető el. Két extrát ad, a Holdat és csillagokat idéző Nyx éjféli ibolyakék témát és egy támogatói jelvényt a Beállításokban. Nincs előfizetés.
 
 ## Képaláírások
 

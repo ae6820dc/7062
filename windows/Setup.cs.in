@@ -11,8 +11,8 @@ using System.ComponentModel;
 
 static class Setup {
     const string Thumb = "@THUMB@";
-    const string Title = "Nyx Reader 1.0.6.0";
-    static string step = "A fájlok ellenőrzése";
+    const string Title = "Nyx Reader 1.0.7.0";
+    static string step = "File verification";
 
     static Stream Resource(string name) {
         return Assembly.GetExecutingAssembly().GetManifestResourceStream(name);
@@ -21,7 +21,7 @@ static class Setup {
     static void Check(Stream data, string expected) {
         using (var sha = SHA256.Create()) {
             if (BitConverter.ToString(sha.ComputeHash(data)).Replace("-", "") != expected)
-                throw new InvalidDataException("Sérült telepítő. Töltse le újra.");
+                throw new InvalidDataException("The installer is damaged. Download it again.");
         }
     }
 
@@ -34,13 +34,13 @@ static class Setup {
             var cert = new X509Certificate2(bytes.ToArray());
             if (cert.Thumbprint != Thumb || cert.Subject != "CN=Hexa" ||
                 DateTime.Now < cert.NotBefore || DateTime.Now > cert.NotAfter)
-                throw new CryptographicException("Érvénytelen tanúsítvány. Ellenőrizze a rendszerórát.");
+                throw new CryptographicException("Invalid certificate. Check the system clock.");
             return cert;
         }
     }
 
     static int Trust(X509Certificate2 cert, bool helper) {
-        step = "A tanúsítvány telepítése";
+        step = "Certificate installation";
         var store = new X509Store(StoreName.TrustedPeople, StoreLocation.LocalMachine);
         try {
             store.Open(helper ? OpenFlags.ReadWrite : OpenFlags.ReadOnly);
@@ -60,7 +60,7 @@ static class Setup {
     }
 
     static void Install(string path) {
-        step = "Az aláírás ellenőrzése és az alkalmazás telepítése";
+        step = "Signature verification or app installation";
         var system = Environment.SystemDirectory;
         var start = new ProcessStartInfo(Path.Combine(system, @"WindowsPowerShell\v1.0\powershell.exe"),
             "-NoLogo -NoProfile -NonInteractive -EncodedCommand @COMMAND@");
@@ -94,16 +94,16 @@ static class Setup {
             using (var input = File.OpenRead(path)) {
                 Check(input, "@HASH@");
                 int code = Trust(cert, false);
-                if (code != 0) throw new ExternalException("A Windows nem tudta importálni a tanúsítványt.", code);
+                if (code != 0) throw new ExternalException("Windows could not import the certificate.", code);
                 Install(path);
             }
-            if (!test) MessageBox.Show("A Nyx Reader telepítése sikerült. A Start menüből indíthatja.", Title,
+            if (!test) MessageBox.Show("Nyx Reader was installed successfully. Open it from the Start menu.", Title,
                 MessageBoxButtons.OK, MessageBoxIcon.Information);
             return 0;
         } catch (Exception e) {
             var win = e as Win32Exception;
             int code = win == null ? e.HResult : win.NativeErrorCode;
-            string message = step + " sikertelen.\r\nHibakód: 0x" + code.ToString("X8") + "\r\n" + e.Message;
+            string message = step + " failed.\r\nError code: 0x" + code.ToString("X8") + "\r\n" + e.Message;
             if (test) Console.Error.WriteLine(message);
             else if (!helper) MessageBox.Show(message, Title, MessageBoxButtons.OK, MessageBoxIcon.Error);
             return code;

@@ -1,0 +1,115 @@
+<html lang="hu">|<html lang="en">
+Könyvolvasó 2|Nyx Reader
+Tartalomjegyzék|Table of contents
+Play – Olvasás indítása vagy folytatása|Play – Start or resume reading
+Stop – Olvasás megállítása|Stop – Stop reading
+Hangos olvasás: Shift + Play vagy jobb kattintás / hosszan nyomás|Read aloud: Shift + Play, right-click or press and hold
+Keresés a könyvben|Search this book
+Olvasási beállítások|Reading settings
+Beállítások|Settings
+Másik könyv megnyitása|Open another book
+Könyv megnyitása|Open book
+Mit olvassunk?|What would you like to read?
+EPUB, PDF, MOBI, AZW, AZW3, FB2, TXT, HTML és DOCX könyvek megnyitása.|Open EPUB, PDF, MOBI, AZW, AZW3, FB2, TXT, HTML and DOCX files.
+Mintakönyv megnyitása|Open sample book
+Mintakönyv|Sample book
+vagy húzd ide a fájlt|or drop a file here
+Következő fejezet|Next chapter
+Előző fejezet|Previous chapter
+Előző|Previous
+Következő|Next
+Tartalom és könyvjelzők|Contents and bookmarks
+Bezárás|Close
+>Tartalom<|>Contents<
+Könyvjelzők|Bookmarks
++ Könyvjelző ide|+ Add bookmark here
+Olvasási sebesség|Reading speed
+Betűméret|Font size
+Sortávolság|Line spacing
+>Téma<|>Theme<
+Világos|Light
+Szépia|Sepia
+Sötét|Dark
+Betűtípus|Font
+Talpatlan|Sans serif
+Talpas|Serif
+Sorkizárt szöveg|Justify text
+>Be<|>On<
+>Ki<|>Off<
+Névjegy|About
+Keresett szó vagy kifejezés…|Enter a word or phrase…
+Engedd el a könyvfájlt|Drop your book here
+Hibás tömörített adat az EPUB-fájlban.|The EPUB contains invalid compressed data.
+Ez nem érvényes EPUB-fájl (nem ZIP-archívum).|Invalid EPUB file (not a ZIP archive).
+Üres vagy sérült EPUB-fájl.|The EPUB file is empty or damaged.
+Nem támogatott tömörítés az EPUB-fájlban.|Unsupported EPUB compression method.
+Hiányzó fájl az EPUB-ben:|Missing file in EPUB:
+Ez nem érvényes EPUB-fájl (hiányzik a container.xml).|Invalid EPUB file (missing container.xml).
+Ez nem érvényes EPUB-fájl (nincs tartalomjegyzék-fájl).|Invalid EPUB file (missing package document).
+A könyvben nem található olvasható fejezet.|No readable chapters were found in this book.
+(i + 1) + '. fejezet'|'Chapter ' + (i + 1)
+/^\d+\. fejezet$/|/^Chapter \d+$/
+IndexedDB nem érhető el|IndexedDB is unavailable
+IndexedDB megnyitása sikertelen|Could not open IndexedDB
+Sikertelen mentés|Could not save
+Cache Storage nem érhető el|Cache Storage is unavailable
+Az olvasási hely csak átmenetileg mentve.|Reading position saved for this session only.
+Az olvasási hely mentése sikertelen.|Could not save your reading position.
+Vissza a mentett könyvhöz|Return to saved book
+A mentett könyv nem tölthető be.|Could not load the saved book.
+ szó/perc| words/min
+Number(settings.leading).toFixed(2).replace('.', ',')|Number(settings.leading).toFixed(2)
+A fejezet nem nyitható meg.|Could not open this chapter.
+(currentChapter + 1) + ' / ' + book.chapters.length + ' fejezet · '| 'Chapter ' + (currentChapter + 1) + ' / ' + book.chapters.length + ' · '
+book.chapters.length + ' fejezet'|book.chapters.length + (book.chapters.length === 1 ? ' chapter' : ' chapters')
+Könyv visszatöltve a böngésző tárhelyéről.|Book restored from local storage.
+Nem támogatott könyvformátum.|Unsupported book format.
+Megnyitás és mentés…|Opening and saving…
+A könyv mentve a böngészőben.|Book saved locally.
+A könyv tartós tárhelyre mentve.|Book saved to persistent storage.
+Nincs mentve.|Not saved.
+A könyv mentése sikertelen. A könyv csak most olvasható.|Could not save the book. It is available for this session only.
+Nem sikerült megnyitni a fájlt.|Could not open the file.
+A jelenlegi könyv nincs tartósan mentve, ezért nem váltottam át.|Cannot switch books because the current book has not been saved.
+A mintakönyv mentése sikertelen, ezért nem váltottam át.|Could not switch to the sample book because it could not be saved.
+A mintakönyv külön mentve.|Sample book saved separately.
+A mintakönyv nincs mentve.|Sample book not saved.
+A mintakönyv mentése sikertelen. A böngésző tárhelye nem érhető el.|Could not save the sample book. Local storage is unavailable.
+Nem sikerült megnyitni a mintakönyvet.|Could not open the sample book.
+A mintakönyv olvasási helye nincs tartósan mentve, ezért nem váltottam.|Cannot switch books because the sample reading position has not been saved.
+Nincs mentett saját könyv. Nyiss meg egy könyvet.|No saved book found. Open a book first.
+Még nincs könyvjelződ ebben a könyvben.|No bookmarks in this book yet.
+%-nál a fejezetben|% through the chapter
+Könyvjelző törlése|Delete bookmark
+Írj be legalább 2 betűt.|Enter at least two characters.
+Keresés…|Searching…
+Keresés|Search
+hits.length >= 60 ? '+ találat' : ' találat'|hits.length >= 60 ? '+ results' : hits.length === 1 ? ' result' : ' results'
+Nincs találat.|No results.
+Várd meg a könyv vagy a fejezet betöltését.|Please wait for the book or chapter to load.
+A frissítéshez internetkapcsolat szükséges.|Connect to the internet to refresh.
+Mentés és frissítés…|Saving and refreshing…
+A könyv olvasási helye nincs tartósan mentve, ezért nem frissítettem.|Could not refresh because your reading position has not been saved.
+A frissítés nem sikerült.|Could not refresh.
+Engedd el a frissítéshez|Release to refresh
+Húzd le a frissítéshez|Pull to refresh
+Frissítve – többnyelvű szókiemelés és felolvasás (Shift + Play)|Updated – multilingual word highlighting and read-aloud (Shift + Play)
+Sérült vagy ismeretlen XML-fájl.|Damaged or unrecognized XML file.
+A fájlban nem található olvasható tartalom.|No readable content found in the file.
+(i+1)+'. fejezet'|'Chapter '+(i+1)
+(parts.length+1)+'. fejezet'|'Chapter '+(parts.length+1)
+'Könyv'|'Book'
+Üres szövegfájl.|The text file is empty.
+Nem FictionBook (FB2) fájl.|Not a FictionBook (FB2) file.
+Nem érvényes DOCX dokumentum.|Invalid DOCX document.
+Hiányzik a dokumentum szövege.|The document text is missing.
+Jelszóval védett PDF: csak szabadon olvasható könyv nyitható meg.|Password-protected PDF files are not supported.
+(i+1)+'. oldal'|'Page '+(i+1)
+Képoldal; szavas kiemeléshez nincs felismerhető szöveg.|This page is an image. No text is available for word highlighting.
+Ez a PDF-oldal nem tartalmaz kinyerhető szöveget.|No text can be extracted from this PDF page.
+PDF-oldal|PDF page
+A PDF üres.|The PDF is empty.
+Ez nem MOBI / AZW könyvfájl.|Not a MOBI or AZW book.
+Sérült MOBI-fájl.|Damaged MOBI file.
+DRM-védett könyv nem nyitható meg.|DRM-protected books are not supported.
+A MOBI-fájlban nincs olvasható fejezet.|No readable chapters found in the MOBI file.

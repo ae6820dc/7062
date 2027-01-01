@@ -9,8 +9,8 @@
   const info = document.createElement('div');
   info.id = 'nyxInfo';
   info.innerHTML = `
-    <button class="nav-btn" type="button">Önkéntes támogatás · 1,99 €</button>
-    <div class="badge" hidden>☾ ✦ &nbsp; Nyx támogató</div>`;
+    <button class="nav-btn" type="button">Support Nyx Reader · €1.99</button>
+    <div class="badge" hidden>☾ ✦ &nbsp; Nyx Supporter</div>`;
   panel.append(info);
   const buy = info.querySelector('button');
   buy.addEventListener('click', event => {
@@ -21,7 +21,7 @@
   moon.type = 'button';
   moon.id = 'nyxMoon';
   moon.hidden = true;
-  moon.textContent = '☾  Nyx éjféli ibolyakék  ✦';
+  moon.textContent = '☾  Nyx Midnight Violet  ✦';
   themes.after(moon);
   const style = document.createElement('style');
   style.textContent = `
@@ -77,7 +77,7 @@
   });
   new MutationObserver(sync).observe(document.body,{attributes:true,attributeFilter:['data-theme']});
   window.chrome.webview.addEventListener('message', ({data}) => {
-    if (data.price) buy.textContent = 'Önkéntes támogatás · ' + data.price;
+    if (data.price) buy.textContent = 'Support Nyx Reader · ' + data.price;
     if (typeof data.owned !== 'boolean') return;
     owned = data.owned;
     buy.hidden = owned;

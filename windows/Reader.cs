@@ -52,11 +52,11 @@ class Reader : Window {
            pending = false;
            string path = Path.GetFullPath(args[0]);
            if (!File.Exists(path) || !Array.Exists(".epub .pdf .mobi .azw .azw3 .prc .fb2 .txt .html .htm .xhtml .docx".Split(' '), x => x.Equals(Path.GetExtension(path),StringComparison.OrdinalIgnoreCase)))
-             throw new IOException("Nem támogatott vagy hiányzó fájl.");
+             throw new IOException("The file is missing or its format is not supported.");
            async System.Threading.Tasks.Task<JsonElement> Call(string method,object p) =>
              JsonSerializer.Deserialize<JsonElement>(await core.CallDevToolsProtocolMethodAsync(method,JsonSerializer.Serialize(p)));
            for(int i=0; await core.ExecuteScriptAsync("typeof opening==='boolean' && !opening")!="true";i++){
-             if(i>=600) throw new TimeoutException("Az olvasó még nem áll készen.");
+             if(i>=600) throw new TimeoutException("The reader is not ready yet.");
              await System.Threading.Tasks.Task.Delay(100);
            }
            var root = (await Call("DOM.getDocument",new {})).GetProperty("root").GetProperty("nodeId").GetInt32();

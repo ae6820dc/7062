@@ -2,11 +2,11 @@
 
 ## Short description
 
-Read your own books in a Hungarian-language reader. Search the text, add bookmarks and pick up where you left off.
+Read your own books in Nyx Reader. Search the text, add bookmarks and pick up where you left off.
 
 ## Long description
 
-Drag a book into the window or choose a file from your PC. To explore the reader first, open the built-in sample book. Reading requires no separate account. The interface is in Hungarian.
+Drag a book into the window or choose a file from your PC. To explore the reader first, open the built-in sample book. Reading requires no separate account. The interface is in English. The sample story is in Hungarian with English chapter headings.
 
 Jump to a chapter from the table of contents, search for a phrase or bookmark a passage. The bottom bar shows your progress as you read.
 
