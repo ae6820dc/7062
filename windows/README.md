@@ -1,4 +1,4 @@
-# Nyx Reader 1.0.3.0 – Windows x64
+# Nyx Reader 1.0.4.0 – Windows x64
 
 1. A **Nyx Windows** sikeres GitHub Actions-futásából töltsd le a **Nyx-Windows-x64** ZIP-et, és bontsd ki.
 2. Kattints duplán a **Nyx-Setup.exe** fájlra. A telepítő önálló, a Windows beépített .NET Framework és Windows PowerShell összetevőit használja. Nem kell parancsot beírnod vagy házirendet módosítanod.
@@ -13,4 +13,4 @@ Eltávolításhoz a **Gépház → Alkalmazások → Telepített alkalmazások**
 ## Teszt
 
 A windows-2025 futtató a build után a Nyx-Setup.exe --test kapcsolójával elnyomja az üzenetablakokat. Ellenőrzi a kezdeti állapotot, a gépszintű bizalmat, a csomag kiadóját, verzióját és állapotát, majd az eltávolítást. A futtató rendszergazdai környezete miatt az interaktív UAC-ablak külön kézi ellenőrzést igényel.
-Amíg a korábbi artifact elérhető, a teszt az eredeti 1.0.1.0 telepítő ellenőrzése és futtatása után eltávolítás nélkül frissít 1.0.3.0-ra.
+Amíg a korábbi artifact elérhető, a teszt az eredeti 1.0.1.0 telepítő ellenőrzése és futtatása után eltávolítás nélkül frissít 1.0.4.0-ra.

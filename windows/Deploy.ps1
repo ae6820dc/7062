@@ -10,7 +10,7 @@ try {
     Add-AppxPackage -Path $env:NYX_PACKAGE
     $phase = 'A telepített verzió vagy állapot hibás.'
     $app = Get-AppxPackage -Name Hexa.NyxReader
-    if (!$app -or $app.Publisher -ne 'CN=Hexa' -or $app.Version -ne '1.0.3.0' -or $app.Status -ne 'Ok') {
+    if (!$app -or $app.Publisher -ne 'CN=Hexa' -or $app.Version -ne '1.0.4.0' -or $app.Status -ne 'Ok') {
         throw "Hexa.NyxReader $($app.Version) $($app.Status)"
     }
     'OK'

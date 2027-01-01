@@ -15,7 +15,7 @@ function Remove-AndCheck($app) {
 }
 if ((Test-Path $trust) -or (Get-AppxPackage Hexa.NyxReader)) { throw 'Expected clean machine' }
 Write-Host 'Clean: no Nyx package or signing certificate'
-$app = Install-AndCheck .\Nyx-Setup.exe '1.0.3.0'
+$app = Install-AndCheck .\Nyx-Setup.exe '1.0.4.0'
 if (!(Test-Path $trust)) { throw 'Missing machine trust' }
 Remove-AndCheck $app
 if (Test-Path .\previous\Nyx-Setup.exe) {
@@ -23,7 +23,7 @@ if (Test-Path .\previous\Nyx-Setup.exe) {
     $old = '.\previous\Nyx-Setup.exe'
     if ((Get-FileHash $old).Hash -ne '2833952AB96DE2A59C279468C782FCC5D68719A914093CB2027C5012D6E578BF') { throw 'Unexpected previous installer' }
     $before = Install-AndCheck $old '1.0.1.0'
-    $after = Install-AndCheck .\Nyx-Setup.exe '1.0.3.0'
+    $after = Install-AndCheck .\Nyx-Setup.exe '1.0.4.0'
     if ($before.PackageFamilyName -ne $after.PackageFamilyName -or !(Test-Path $trust)) { throw 'Upgrade failed' }
     Write-Host "In-place upgrade OK: $($after.PackageFamilyName)"
     Remove-AndCheck $after

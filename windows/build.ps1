@@ -65,7 +65,7 @@ try {
   try { [xml]$check = $reader.ReadToEnd() } finally { $reader.Dispose() }
   $id = $check.Package.Identity
   if ($id.Name -cne 'CD8000FE.NyxReader' -or $id.Publisher -cne 'CN=98109D30-C69F-4664-A6AC-2E0E393CAD7E' -or
-      $check.Package.Properties.PublisherDisplayName -cne 'CD8000FE' -or $id.Version -ne '1.0.3.0') { throw 'Incorrect Store identity' }
+      $check.Package.Properties.PublisherDisplayName -cne 'CD8000FE' -or $id.Version -ne '1.0.4.0') { throw 'Incorrect Store identity' }
   Write-Host "Unsigned $($id.Name) $($id.Publisher) $($id.Version)"
 } finally { $zip.Dispose() }
 Write-Host "SIZE $store $((Get-Item $store).Length) SHA256 $((Get-FileHash $store).Hash)"

@@ -1,48 +1,81 @@
 using System;
+using System.Linq;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Interop;
+using Microsoft.Web.WebView2.Core;
 using Windows.Services.Store;
 
-static class Support {
-    // 9N8H9BKHR6B7 identifies the app, not an add-on.
+sealed class Support(Window owner, CoreWebView2 web) {
+    // Replace with the Partner Center Durable add-on Store ID, never the app ID.
     const string AddOnStoreId = "";
-    // Policy 10.8.2: no Store IAP for a donation with no digital consideration.
-    static readonly bool StorePurchaseApproved = false;
-    static bool busy;
+    bool busy;
+    StoreContext context;
 
-    public static async void Click(Window owner) {
-        if (busy) return;
-        busy = true;
-        void Tell(string text) => MessageBox.Show(owner, text, "Nyx Reader", MessageBoxButton.OK, MessageBoxImage.Information);
-        const string unavailable = "A támogatás csak a Microsoft Store-verzióban érhető el, ha a szolgáltatás aktív. Minden funkció ingyenes.";
-        try {
-            if (Windows.ApplicationModel.Package.Current.Id.Name != "CD8000FE.NyxReader") {
-                Tell(unavailable);
-                return;
-            }
-            if (!StorePurchaseApproved || string.IsNullOrWhiteSpace(AddOnStoreId)) {
-                Tell("Köszönjük a szándékot! A támogatás jelenleg nem érhető el. Minden funkció ingyenes.");
-                return;
-            }
+    StoreContext Context() {
+        if (string.IsNullOrWhiteSpace(AddOnStoreId) ||
+            Windows.ApplicationModel.Package.Current.Id.Name != "CD8000FE.NyxReader") return null;
+        if (context == null) {
             var store = StoreContext.GetDefault();
             WinRT.Interop.InitializeWithWindow.Initialize(store, new WindowInteropHelper(owner).Handle);
-            var app = await store.GetStoreProductForCurrentAppAsync();
-            if (app.Product?.StoreId != "9N8H9BKHR6B7") { Tell(unavailable); return; }
-            var catalog = await store.GetAssociatedStoreProductsAsync(new[] { "Durable" });
-            if (catalog.ExtendedError != null || !catalog.Products.TryGetValue(AddOnStoreId, out var item)) {
-                Tell(unavailable);
-                return;
-            }
-            if (MessageBox.Show(owner, $"Egyszeri vásárlás a Microsoft Store-ban ({item.Price.FormattedPrice}). Folytatja?",
-                    "Nyx Reader", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+            context = store;
+        }
+        return context;
+    }
+
+    async Task<bool> RefreshLicense(StoreContext store) {
+        var app = await store.GetAppLicenseAsync();
+        bool owned = app.IsActive && app.AddOnLicenses.Values.Any(x => x.IsActive &&
+            string.Equals(x.SkuStoreId.Split('/')[0], AddOnStoreId, StringComparison.OrdinalIgnoreCase));
+        web.PostWebMessageAsJson(owned ? "{\"owned\":true}" : "{\"owned\":false}");
+        return owned;
+    }
+
+    async Task<StoreProduct> FindProduct(StoreContext store) {
+        var app = await store.GetStoreProductForCurrentAppAsync();
+        if (app.Product?.StoreId != "9N8H9BKHR6B7") return null;
+        var catalog = await store.GetAssociatedStoreProductsAsync(new[] { "Durable" });
+        if (catalog.ExtendedError != null || !catalog.Products.TryGetValue(AddOnStoreId, out var item)) return null;
+        web.PostWebMessageAsJson(System.Text.Json.JsonSerializer.Serialize(new { price = item.Price.FormattedPrice }));
+        return item;
+    }
+
+    public async Task InitializeAsync() {
+        try {
+            var store = Context();
+            if (store != null && !await RefreshLicense(store)) await FindProduct(store);
+        } catch (Exception ex) { System.Diagnostics.Debug.WriteLine(ex.HResult); }
+    }
+
+    public async void Click() {
+        if (busy) return;
+        busy = true;
+        void Tell(string text) {
+            if (owner.IsVisible) MessageBox.Show(owner, text, "Nyx Reader", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        const string unavailable = "Köszönjük az érdeklődést! A támogatói csomag a Microsoft Store-verzióban vásárolható meg, amint elérhető. Minden olvasási funkció ingyenes.";
+        bool started = false;
+        try {
+            var store = Context();
+            if (store == null) { Tell(unavailable); return; }
+            if (await RefreshLicense(store)) { Tell("A támogatói téma és a jelvény már elérhető."); return; }
+            var item = await FindProduct(store);
+            if (item == null) { Tell(unavailable); return; }
+            if (!owner.IsVisible || MessageBox.Show(owner,
+                $"Nyx éjféli ibolyakék téma és támogatói jelvény. Egyszeri vásárlás a Microsoft Store-ban ({item.Price.FormattedPrice}). Folytatja?",
+                "Nyx Reader", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+            started = true;
             var result = await store.RequestPurchaseAsync(AddOnStoreId);
             switch (result.Status) {
-                case StorePurchaseStatus.Succeeded: Tell("Köszönjük a támogatást!"); break;
-                case StorePurchaseStatus.AlreadyPurchased: Tell("Ezt a tételt már megvásárolta."); break;
+                case StorePurchaseStatus.Succeeded:
+                case StorePurchaseStatus.AlreadyPurchased:
+                    Tell(await RefreshLicense(store) ? "Köszönjük a támogatást! A témát a Beállításokban választhatja ki."
+                        : "A licenc még nem frissült. Indítsa újra az olvasót. Ne vásárolja meg újra.");
+                    break;
                 case StorePurchaseStatus.NotPurchased: Tell("Nem történt vásárlás."); break;
                 default: Tell("A Store nem igazolta a vásárlást. Ellenőrizze a rendelési előzményeket."); break;
             }
-        } catch (Exception) { Tell(unavailable); }
+        } catch (Exception) { Tell(started ? "A licencet nem sikerült ellenőrizni. Ellenőrizze a rendelési előzményeket, majd indítsa újra az olvasót." : unavailable); }
         finally { busy = false; }
     }
 }

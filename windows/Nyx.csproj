@@ -8,6 +8,7 @@
   <ApplicationIcon>../nyx/reader/icons/nyx-reader.ico</ApplicationIcon>
  </PropertyGroup>
  <ItemGroup>
+  <EmbeddedResource Include="Support.js" LogicalName="Support.js"/>
   <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.3537.50"/>
   <Content Include="../nyx/reader/2/1/**/*" Link="web/2/1/%(RecursiveDir)%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest"/>
   <Content Include="../nyx/reader/icons/**/*" Link="web/icons/%(RecursiveDir)%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest"/>
