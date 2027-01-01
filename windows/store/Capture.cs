@@ -32,9 +32,11 @@ static class Capture {
         await Save("01-start");
         await core.ExecuteScriptAsync("document.getElementById('demoBtn').click()");
         await Wait("document.getElementById('progressText').textContent.includes('fejezet') && !opening");
+        await Wait("document.getElementById('bookTitle').textContent.includes('Az éjszakai térkép') && document.getElementById('content').textContent.includes('Hajnalköz')");
         await Save("02-reading");
         await core.ExecuteScriptAsync("document.getElementById('settingsBtn').click()");
         await Wait("!!document.querySelector('#nyxInfo button').offsetWidth && document.getElementById('nyxMoon').hidden");
+        await Wait("document.querySelector('#nyxInfo button').textContent.includes('1,99 €')");
         await Save("03-settings");
         // Test a positive license response only in the separate screenshot build.
         core.PostWebMessageAsJson("{\"owned\":true}");

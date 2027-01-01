@@ -10,7 +10,13 @@
  <ItemGroup>
   <EmbeddedResource Include="Support.js" LogicalName="Support.js"/>
   <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.3537.50"/>
-  <Content Include="../nyx/reader/2/1/**/*" Link="web/2/1/%(RecursiveDir)%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest"/>
-  <Content Include="../nyx/reader/icons/**/*" Link="web/icons/%(RecursiveDir)%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest"/>
+  <Content Include="../nyx/reader/2/1/*.js;../nyx/reader/2/1/*.mjs;../nyx/reader/2/1/LICENSE*.txt" Link="web/2/1/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"/>
+  <Content Include="../nyx/reader/icons/*.png;../nyx/reader/icons/*.ico" Link="web/icons/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"/>
  </ItemGroup>
+ <Target Name="PrepareWindowsReader" AfterTargets="Build">
+  <Exec Command="pwsh -NoProfile -File &quot;$(MSBuildProjectDirectory)/prepare-reader.ps1&quot; -OutDir &quot;$(TargetDir).&quot;" />
+ </Target>
+ <Target Name="PublishWindowsReader" AfterTargets="Publish">
+  <Copy SourceFiles="$(TargetDir)web/2/1/reader.html" DestinationFolder="$(PublishDir)/web/2/1" />
+ </Target>
 </Project>

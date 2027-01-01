@@ -11,7 +11,7 @@ using System.ComponentModel;
 
 static class Setup {
     const string Thumb = "@THUMB@";
-    const string Title = "Nyx Reader 1.0.4.0";
+    const string Title = "Nyx Reader 1.0.5.0";
     static string step = "A fájlok ellenőrzése";
 
     static Stream Resource(string name) {

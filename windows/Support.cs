@@ -7,8 +7,8 @@ using Microsoft.Web.WebView2.Core;
 using Windows.Services.Store;
 
 sealed class Support(Window owner, CoreWebView2 web) {
-    // Replace with the Partner Center Durable add-on Store ID, never the app ID.
-    const string AddOnStoreId = "";
+    // Durable product nyx_supporter_pack (Available but hidden).
+    const string AddOnStoreId = "9N34NRX8N6CD";
     bool busy;
     StoreContext context;
 
@@ -34,7 +34,7 @@ sealed class Support(Window owner, CoreWebView2 web) {
     async Task<StoreProduct> FindProduct(StoreContext store) {
         var app = await store.GetStoreProductForCurrentAppAsync();
         if (app.Product?.StoreId != "9N8H9BKHR6B7") return null;
-        var catalog = await store.GetAssociatedStoreProductsAsync(new[] { "Durable" });
+        var catalog = await store.GetStoreProductsAsync(new[] { "Durable" }, new[] { AddOnStoreId });
         if (catalog.ExtendedError != null || !catalog.Products.TryGetValue(AddOnStoreId, out var item)) return null;
         web.PostWebMessageAsJson(System.Text.Json.JsonSerializer.Serialize(new { price = item.Price.FormattedPrice }));
         return item;

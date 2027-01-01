@@ -6,7 +6,7 @@ using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.Wpf;
 
 class Reader : Window {
- const string Url = "https://nyx.example/2/1/sample1.html";
+ const string Url = "https://nyx.example/2/1/reader.html";
  const string Id = "232737a9916cd41f";
  [STAThread] static void Main(string[] args) {
    new Application().Run(new Reader(args));

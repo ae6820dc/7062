@@ -60,12 +60,15 @@ $store = "Nyx-Reader-Store-$($xml.Package.Identity.Version)-x64.msix"
 & "$sdk\makeappx.exe" pack /d $out /p $store /o | Select-Object -Last 8
 $zip = [IO.Compression.ZipFile]::OpenRead((Resolve-Path $store).Path)
 try {
+  $htmlFiles = @($zip.Entries | Where-Object { $_.FullName -match '^web/.*[.]html$' })
+  if ($htmlFiles.Count -ne 1 -or $htmlFiles[0].FullName -ne 'web/2/1/reader.html') { throw 'Unexpected web sample in package' }
+  Write-Host "Packaged reader: $($htmlFiles[0].FullName)"
   if ($zip.GetEntry('AppxSignature.p7x')) { throw 'Expected unsigned MSIX' }
   $reader = [IO.StreamReader]::new($zip.GetEntry('AppxManifest.xml').Open())
   try { [xml]$check = $reader.ReadToEnd() } finally { $reader.Dispose() }
   $id = $check.Package.Identity
   if ($id.Name -cne 'CD8000FE.NyxReader' -or $id.Publisher -cne 'CN=98109D30-C69F-4664-A6AC-2E0E393CAD7E' -or
-      $check.Package.Properties.PublisherDisplayName -cne 'CD8000FE' -or $id.Version -ne '1.0.4.0') { throw 'Incorrect Store identity' }
+      $check.Package.Properties.PublisherDisplayName -cne 'CD8000FE' -or $id.Version -ne '1.0.5.0') { throw 'Incorrect Store identity' }
   Write-Host "Unsigned $($id.Name) $($id.Publisher) $($id.Version)"
 } finally { $zip.Dispose() }
 Write-Host "SIZE $store $((Get-Item $store).Length) SHA256 $((Get-FileHash $store).Hash)"

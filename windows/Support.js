@@ -5,7 +5,7 @@
   const info = document.createElement('div');
   info.id = 'nyxInfo';
   info.innerHTML = `
-    <button class="nav-btn" type="button">Önkéntes támogatás · 2 €</button>
+    <button class="nav-btn" type="button">Önkéntes támogatás · 1,99 €</button>
     <div class="badge" hidden>☾ ✦ &nbsp; Nyx támogató</div>
     <div class="offer">Egyszeri vásárlás · Nyx éjféli ibolyakék téma és támogatói jelvény</div>
     <div>Minden olvasási funkció ingyenes.</div>
