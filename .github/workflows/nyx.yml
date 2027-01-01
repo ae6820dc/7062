@@ -6,6 +6,7 @@ on:
     paths: ['windows/**', '.github/workflows/nyx.yml']
 permissions:
   contents: read
+  actions: read
 jobs:
   package:
     runs-on: windows-2025
@@ -19,6 +20,21 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
+      - id: legacy
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ids = gh api repos/$env:GITHUB_REPOSITORY/actions/runs/53119242595/artifacts --jq '.artifacts[] | select(.expired == false) | .id'
+          if ($LASTEXITCODE) { throw 'Artifact lookup failed' }
+          if ($ids -contains '18393857010') { 'available=true' >> $env:GITHUB_OUTPUT } else { Write-Warning 'Legacy artifact expired, skipping upgrade test' }
+      - uses: actions/download-artifact@v4
+        if: steps.legacy.outputs.available == 'true'
+        with:
+          github-token: ${{ github.token }}
+          run-id: 53119242595
+          name: Nyx-Windows-x64
+          path: previous
       - shell: pwsh
         run: ./windows/build.ps1
       - uses: actions/upload-artifact@v4

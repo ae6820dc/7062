@@ -1,7 +1,6 @@
 using System;
 using System.IO;
 using System.Windows;
-using System.Windows.Controls;
 using System.Text.Json;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.Wpf;
@@ -15,16 +14,8 @@ class Reader : Window {
  Reader(string[] args) {
    Title = "Nyx Reader";
    Width = 1040; Height = 780;
-   var bar = new DockPanel();
-   var tip = new Button { Content = "Önkéntes támogatás · 2 €", IsEnabled = false };
-   var row = new StackPanel { Orientation = Orientation.Horizontal };
-   row.Children.Add(tip);
-   row.Children.Add(new TextBlock { Text = "  Minden funkció ingyenes. Fizetés még nem elérhető.   Hexa Program ID " + Id, Margin = new Thickness(6) });
-   DockPanel.SetDock(row,Dock.Bottom);
-   bar.Children.Add(row);
    var view = new WebView2 { AllowExternalDrop = true };
-   bar.Children.Add(view);
-   Content = bar;
+   Content = view;
    Closed += (_,_) => view.Dispose();
    Loaded += async (_,_) => {
      try {
@@ -40,6 +31,26 @@ class Reader : Window {
        core.NavigationCompleted += async (_,e) => {
          try {
            if (!e.IsSuccess) throw new IOException(e.WebErrorStatus.ToString());
+           await core.ExecuteScriptAsync($$"""
+             (() => {
+               const panel = document.getElementById('settingsPanel');
+               if (!panel || panel.querySelector('#nyxInfo')) return;
+               const info = document.createElement('div');
+               info.id = 'nyxInfo';
+               info.style.cssText = 'margin-top:16px;font:11px/1.6 "Segoe UI",sans-serif;color:#777;text-align:center;white-space:pre-line';
+               info.textContent = 'Önkéntes támogatás · 2 €\nMinden funkció ingyenes. Fizetés még nem elérhető.\nProgram ID : {{Id}}';
+               panel.querySelector('#about')?.remove();
+               panel.append(info);
+               const style = document.createElement('style');
+               style.textContent = `
+                 body[data-theme="dark"] #nyxInfo { color:#9aa0a6 }
+                 #bottombar { display:grid; grid-template-columns:1fr minmax(0,auto) 1fr }
+                 #prevBtn { justify-self:start }
+                 #nextBtn { justify-self:end }
+               `;
+               document.head.append(style);
+             })();
+             """);
            if (!pending) return;
            pending = false;
            string path = Path.GetFullPath(args[0]);
