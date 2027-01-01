@@ -1,13 +1,16 @@
 (programId => {
   const panel = document.getElementById('settingsPanel');
   if (!panel || panel.querySelector('#nyxInfo')) return;
-  panel.querySelector('#about')?.remove();
+  const about = panel.querySelector('#about');
+  about.querySelector('.program-id').textContent = 'Program ID: ' + programId;
+  document.querySelectorAll('#start .program-id, #drawer .drawer-foot').forEach(el => {
+    if (el.textContent.includes(programId)) el.remove();
+  });
   const info = document.createElement('div');
   info.id = 'nyxInfo';
   info.innerHTML = `
     <button class="nav-btn" type="button">Önkéntes támogatás · 1,99 €</button>
-    <div class="badge" hidden>☾ ✦ &nbsp; Nyx támogató</div>
-    <div>Program ID : ${programId}</div>`;
+    <div class="badge" hidden>☾ ✦ &nbsp; Nyx támogató</div>`;
   panel.append(info);
   const buy = info.querySelector('button');
   buy.addEventListener('click', event => {
