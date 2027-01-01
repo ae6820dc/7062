@@ -11,6 +11,9 @@ static class Capture {
     }
     public static async Task Run(CoreWebView2 core) {
         Directory.CreateDirectory("screenshots");
+        // The hosted runner's physical desktop is only 1024 x 768.
+        await core.CallDevToolsProtocolMethodAsync("Emulation.setDeviceMetricsOverride",
+            """{"width":1600,"height":900,"deviceScaleFactor":1,"mobile":false}""");
         async Task Wait(string test) {
             for (int i=0; i<120; i++) {
                 if (await core.ExecuteScriptAsync(test) == "true") return;
@@ -20,8 +23,10 @@ static class Capture {
         }
         async Task Save(string name) {
             await Task.Delay(800);
-            using var file = File.Create("screenshots/" + name + ".png");
-            await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, file);
+            var result = await core.CallDevToolsProtocolMethodAsync("Page.captureScreenshot",
+                """{"format":"png","fromSurface":true,"captureBeyondViewport":true,"clip":{"x":0,"y":0,"width":1600,"height":900,"scale":1}}""");
+            using var json = System.Text.Json.JsonDocument.Parse(result);
+            File.WriteAllBytes("screenshots/" + name + ".png", json.RootElement.GetProperty("data").GetBytesFromBase64());
         }
         await Wait("!!document.querySelector('#nyxInfo button') && !opening");
         await Save("01-start");
