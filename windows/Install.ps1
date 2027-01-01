@@ -12,5 +12,5 @@ Write-Host "Signature $($s.Status) $($s.SignerCertificate.Thumbprint)"
 if ($s.SignerCertificate.Thumbprint -ne $thumb -or $s.Status -ne 'Valid') {throw $s.StatusMessage}
 Add-AppxPackage -Path (Resolve-Path .\Nyx.msix).Path -ErrorAction Stop
 $app=Get-AppxPackage -Name Hexa.NyxReader
-if (!$app -or $app.Publisher -ne $c.Subject -or $app.Version -ne '1.0.2.0' -or $app.Status -ne 'Ok') {throw 'Package registration failed'}
+if (!$app -or $app.Publisher -ne $c.Subject -or $app.Version -ne '1.0.3.0' -or $app.Status -ne 'Ok') {throw 'Package registration failed'}
 Write-Host "Installed $($app.PackageFullName) $($app.Status)"

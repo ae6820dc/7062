@@ -27,6 +27,10 @@ class Reader : Window {
        core.NavigationStarting += (_,e) => e.Cancel = !Uri.TryCreate(e.Uri,UriKind.Absolute,out var u) || u.GetLeftPart(UriPartial.Path) != Url;
        core.NewWindowRequested += (_,e) => e.Handled = true;
        core.PermissionRequested += (_,e) => e.State = CoreWebView2PermissionState.Deny;
+       core.WebMessageReceived += (_,e) => {
+         if (e.Source == Url && e.WebMessageAsJson == "\"nyx-support\"")
+           Support.Click(this);
+       };
        bool pending = args.Length == 1;
        core.NavigationCompleted += async (_,e) => {
          try {
@@ -38,7 +42,15 @@ class Reader : Window {
                const info = document.createElement('div');
                info.id = 'nyxInfo';
                info.style.cssText = 'margin-top:16px;font:11px/1.6 "Segoe UI",sans-serif;color:#777;text-align:center;white-space:pre-line';
-               info.textContent = 'Önkéntes támogatás · 2 €\nMinden funkció ingyenes. Fizetés még nem elérhető.\nProgram ID : {{Id}}';
+               const button = document.createElement('button');
+               button.type = 'button';
+               button.className = 'nav-btn';
+               button.textContent = 'Önkéntes támogatás · 2 €';
+               button.style.cssText = 'font-size:13px;color:var(--ink);margin-bottom:5px';
+               button.addEventListener('click', event => {
+                 if (event.isTrusted) window.chrome.webview.postMessage('nyx-support');
+               });
+               info.append(button, '\nMinden funkció ingyenes. A támogatás önkéntes, semmit nem nyit meg.\nProgram ID : {{Id}}');
                panel.querySelector('#about')?.remove();
                panel.append(info);
                const style = document.createElement('style');

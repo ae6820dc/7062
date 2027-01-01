@@ -48,3 +48,25 @@ powershell.exe -NoProfile -File "$PSScriptRoot\Test.ps1"
 & "$sdk\signtool.exe" verify /pa Nyx.msix
 Remove-Item "Cert:\LocalMachine\TrustedPeople\$thumb"
 Write-Host "SIZE Nyx-Setup.exe $((Get-Item Nyx-Setup.exe).Length) SHA256 $((Get-FileHash Nyx-Setup.exe).Hash)"
+
+# Reuse the published files. Only the Store manifest differs.
+$manifest = "$out\AppxManifest.xml"
+[xml]$xml = Get-Content $manifest -Raw
+$xml.Package.Identity.Name = 'CD8000FE.NyxReader'
+$xml.Package.Identity.Publisher = 'CN=98109D30-C69F-4664-A6AC-2E0E393CAD7E'
+$xml.Package.Properties.PublisherDisplayName = 'CD8000FE'
+$xml.Save($manifest)
+$store = "Nyx-Reader-Store-$($xml.Package.Identity.Version)-x64.msix"
+& "$sdk\makeappx.exe" pack /d $out /p $store /o | Select-Object -Last 8
+$zip = [IO.Compression.ZipFile]::OpenRead((Resolve-Path $store).Path)
+try {
+  if ($zip.GetEntry('AppxSignature.p7x')) { throw 'Expected unsigned MSIX' }
+  $reader = [IO.StreamReader]::new($zip.GetEntry('AppxManifest.xml').Open())
+  try { [xml]$check = $reader.ReadToEnd() } finally { $reader.Dispose() }
+  $id = $check.Package.Identity
+  if ($id.Name -cne 'CD8000FE.NyxReader' -or $id.Publisher -cne 'CN=98109D30-C69F-4664-A6AC-2E0E393CAD7E' -or
+      $check.Package.Properties.PublisherDisplayName -cne 'CD8000FE' -or $id.Version -ne '1.0.3.0') { throw 'Incorrect Store identity' }
+  Write-Host "Unsigned $($id.Name) $($id.Publisher) $($id.Version)"
+} finally { $zip.Dispose() }
+Write-Host "SIZE $store $((Get-Item $store).Length) SHA256 $((Get-FileHash $store).Hash)"
+if ($env:GITHUB_OUTPUT) { "app=$out" >> $env:GITHUB_OUTPUT }

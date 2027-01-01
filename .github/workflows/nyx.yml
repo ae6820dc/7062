@@ -36,6 +36,7 @@ jobs:
           name: Nyx-Windows-x64
           path: previous
       - shell: pwsh
+        id: build
         run: ./windows/build.ps1
       - uses: actions/upload-artifact@v4
         with:
@@ -44,3 +45,48 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           path: Nyx-Setup.exe
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Nyx-Store-x64
+          retention-days: 30
+          if-no-files-found: error
+          compression-level: 0
+          path: Nyx-Reader-Store-*.msix
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Capture the running reader
+        shell: pwsh
+        env:
+          APP_DIR: ${{ steps.build.outputs.app }}
+          WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: --remote-debugging-port=9333
+        run: |
+          $app = Start-Process "$env:APP_DIR\Nyx.exe" -PassThru
+          try { node windows/store/capture.mjs } finally { if (!$app.HasExited) { $app.Kill() } }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Nyx-Store-screenshots
+          path: screenshots/*.png
+          if-no-files-found: error
+  save-screenshots:
+    if: github.ref == 'refs/heads/nyx-reader-windows-draft' && contains(github.event.head_commit.message, '[store-images]')
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: windows/store
+      - uses: actions/download-artifact@v4
+        with:
+          name: Nyx-Store-screenshots
+          path: windows/store/screenshots
+      - run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- windows/store/screenshots/{01-start,02-reading,03-settings}.png
+          git diff --cached --quiet || git commit -m 'Save Store screenshots from running Windows reader'
+          git push origin HEAD:refs/heads/nyx-reader-windows-draft
