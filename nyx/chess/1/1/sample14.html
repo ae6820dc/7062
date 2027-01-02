@@ -45,7 +45,10 @@ h2{font-size:18px;margin:0 0 12px}
 #score div,.labels{display:grid;grid-template-columns:22% 39% 39%;border-top:1px solid #ffffff10}
 .labels,small,#count{color:#abb6ca;font:13px/2.7 system-ui}
 @media(max-width:740px){body{padding:22px 4vw}section{grid-template-columns:1fr;gap:16px}article{height:360px}nav{gap:6px}button,summary{padding:11px 12px}header{margin-bottom:18px}}
-@media print{section{display:block}#board{width:320px}article,#score{height:auto;overflow:visible;display:block}#score{columns:3}body,article,#status,small{color:#161922;background:white}*{print-color-adjust:exact}}
+#replay{display:flex;gap:8px;margin-bottom:12px}
+#replay button{flex:1;padding:9px 0;font-size:17px;color:var(--accent)}
+#score .active{color:#101522;background:var(--accent);border-radius:6px}
+@media print{#replay{display:none}section{display:block}#board{width:320px}article,#score{height:auto;overflow:visible;display:block}#score{columns:3}body,article,#status,small{color:#161922;background:white}*{print-color-adjust:exact}}
 </style>
 </head>
 <body data-id="B119874BAD21410B">
@@ -57,6 +60,11 @@ h2{font-size:18px;margin:0 0 12px}
 <div id="board" aria-label="Chessboard"></div>
 <article><h2>Moves <span id="count"></span></h2>
 <div id="status" role="status"></div>
+<div id="replay" role="group" aria-label="Game replay">
+<button id="start" aria-label="Go to start" title="Go to start" disabled>⏮</button>
+<button id="prev" aria-label="Previous move" title="Previous move" disabled>◀</button>
+<button id="next" aria-label="Next move" title="Next move" disabled>▶</button>
+</div>
 <div class="labels"><span>#</span><span>White</span><span>Black</span></div>
 <div id="score"></div></article>
 </section>
