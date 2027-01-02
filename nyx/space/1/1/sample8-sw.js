@@ -1,7 +1,7 @@
 const cacheName = 'nyx-space-36d4a3bb13d8ab14-v1';
 const files = ['sample8.html', 'sample8.webmanifest', 'sample8-icon-192.png', 'sample8-icon-512.png', 'sample8-maskable.png', 'sample8-apple-touch-icon.png'];
 self.addEventListener('install', event => event.waitUntil(
-  caches.open(cacheName).then(cache => cache.addAll(files)).then(() => self.skipWaiting())
+  caches.open(cacheName).then(cache => cache.addAll(files.map(file => new Request(file, {cache: 'reload'})))).then(() => self.skipWaiting())
 ));
 self.addEventListener('activate', event => event.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', event => {

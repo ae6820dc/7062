@@ -1,7 +1,7 @@
 {
-  "name": "Csillagtérkép 24",
-  "short_name": "Csillagtérkép 24",
-  "lang": "hu",
+  "name": "Nyx Stars",
+  "short_name": "Nyx Stars",
+  "lang": "en",
   "scope": "./sample24.html",
   "start_url": "./sample24.html",
   "display": "standalone",
