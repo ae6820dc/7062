@@ -1,0 +1,31 @@
+{
+  "name": "Csillagtérkép 16",
+  "short_name": "Csillagtérkép 16",
+  "lang": "hu",
+  "scope": "./sample16.html",
+  "start_url": "./sample16.html",
+  "display": "standalone",
+  "background_color": "#050b1e",
+  "theme_color": "#070e23",
+  "icons": [
+    {
+      "src": "sample16-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "sample16-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "sample16-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "id": "./sample16.html"
+}
