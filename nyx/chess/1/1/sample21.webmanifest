@@ -1,0 +1,22 @@
+{
+  "id": "./sample21.html",
+  "name": "Nyx Chess 21",
+  "short_name": "Chess 21",
+  "start_url": "./sample21.html",
+  "scope": "./",
+  "display": "standalone",
+  "theme_color": "#11151e",
+  "background_color": "#11151e",
+  "icons": [
+    {
+      "src": "icon21-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icon21-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

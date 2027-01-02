@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#11151e">
+<title>Nyx Chess · 18</title>
+<link rel="manifest" href="sample18.webmanifest">
+<link rel="icon" href="icon18-192.png">
+<link rel="apple-touch-icon" href="icon18-192.png">
+<style>
+*{box-sizing:border-box}
+body{--h:11;--accent:hsl(var(--h) 65% 76%);margin:0;background:radial-gradient(ellipse at top left,hsl(var(--h) 27% 17%),transparent 65%),#10131c;color:#edf1fa;font:16px system-ui,sans-serif;min-height:100vh;padding:5vh 4vw}
+main{width:min(960px,100%);margin:auto}
+header,nav,h1,h2{display:flex;align-items:center;gap:10px}
+header,h2{justify-content:space-between}
+header{margin-bottom:26px;flex-wrap:wrap;gap:18px}
+h1{font-size:24px;margin:0;letter-spacing:-.7px}
+i{font:34px 'DejaVu Sans',serif;color:var(--accent)}
+button,summary{display:block;background:#252c3b;border:1px solid #ffffff12;color:inherit;padding:12px 17px;border-radius:12px;cursor:pointer;font:600 14px system-ui}
+button:hover,summary:hover{filter:brightness(1.16)}
+button:disabled{opacity:.5;cursor:default}
+#generate{background:var(--accent);color:#101522}
+details{position:relative}
+summary::-webkit-details-marker{display:none}
+aside,dialog,article{background:#1b212e;border:1px solid #ffffff17;border-radius:18px;color:inherit}
+aside{position:absolute;right:0;top:50px;padding:6px;z-index:2;box-shadow:0 12px 30px #090e1855}
+aside button{width:140px;text-align:left;background:#232c3c;border:none}
+dialog{padding:24px}
+dialog::backdrop{background:#1a253977;backdrop-filter:blur(4px)}
+section{display:grid;grid-template-columns:1.9fr 1fr;gap:24px}
+#board{display:grid;grid-template-rows:repeat(8,1fr);grid-template-columns:repeat(8,1fr);aspect-ratio:1;container-type:inline-size;border-radius:15px;overflow:hidden;box-shadow:0 15px 48px #070d1844}
+#board span{position:relative;display:grid;place-items:center;background:hsl(var(--h) 25% 80%);font:10cqw/1 'DejaVu Sans',serif;color:#151c2b}
+#board .dark{background:hsl(var(--h) 22% 45%)}
+#board .w{color:#fffaf0;-webkit-text-stroke:.22cqw #283042}
+#board span:before,#board span:after{position:absolute;font:bold 1.65cqw system-ui;color:#39465b;-webkit-text-stroke:0}
+#board .dark:before,#board .dark:after{color:#eef2fa}
+#board span:before{content:attr(data-rank);top:2%;left:5%}
+#board span:after{content:attr(data-file);bottom:2%;right:5%}
+article{padding:20px;display:flex;flex-direction:column;min-width:0}
+h2{font-size:18px;margin:0 0 12px}
+#status{color:var(--accent);font-size:14px;margin-bottom:18px}
+#score{flex:1 1 0;height:0;overflow:auto;min-height:0;font:16px/2.2 monospace}
+#score:empty:after{content:'—';color:#8893aa}
+#score div,.labels{display:grid;grid-template-columns:22% 39% 39%;border-top:1px solid #ffffff10}
+.labels,small,#count{color:#abb6ca;font:13px/2.7 system-ui}
+@media(max-width:740px){body{padding:22px 4vw}section{grid-template-columns:1fr;gap:16px}article{height:360px}nav{gap:6px}button,summary{padding:11px 12px}header{margin-bottom:18px}}
+@media print{section{display:block}#board{width:320px}article,#score{height:auto;overflow:visible;display:block}#score{columns:3}body,article,#status,small{color:#161922;background:white}*{print-color-adjust:exact}}
+</style>
+</head>
+<body data-id="CAE449C209A7D272">
+<main>
+<header><h1><i>♞</i> Nyx Chess</h1>
+<nav><button id="new">New game</button><button id="generate">Generate</button><button id="save" disabled>Save</button>
+<details id="more"><summary aria-label="More">•••</summary><aside><button id="about">About</button><button id="clear">Clear</button></aside></details></nav></header>
+<section>
+<div id="board" aria-label="Chessboard"></div>
+<article><h2>Moves <span id="count"></span></h2>
+<div id="status" role="status"></div>
+<div class="labels"><span>#</span><span>White</span><span>Black</span></div>
+<div id="score"></div></article>
+</section>
+</main>
+<dialog id="info"><h2>Nyx Chess</h2><p>Program ID : CAE449C209A7D272</p><form method="dialog"><button>Close</button></form></dialog>
+<script src="chess.js"></script>
+<script src="game.js"></script>
+</body></html>

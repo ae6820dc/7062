@@ -1,0 +1,22 @@
+{
+  "id": "./sample18.html",
+  "name": "Nyx Chess 18",
+  "short_name": "Chess 18",
+  "start_url": "./sample18.html",
+  "scope": "./",
+  "display": "standalone",
+  "theme_color": "#11151e",
+  "background_color": "#11151e",
+  "icons": [
+    {
+      "src": "icon18-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icon18-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

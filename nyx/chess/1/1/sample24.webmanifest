@@ -1,0 +1,22 @@
+{
+  "id": "./sample24.html",
+  "name": "Nyx Chess 24",
+  "short_name": "Chess 24",
+  "start_url": "./sample24.html",
+  "scope": "./",
+  "display": "standalone",
+  "theme_color": "#11151e",
+  "background_color": "#11151e",
+  "icons": [
+    {
+      "src": "icon24-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icon24-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
