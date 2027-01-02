@@ -1,4 +1,4 @@
-const cacheName = 'nyx-chess-1-1-v2'
+const cacheName = 'nyx-chess-1-1-v3'
 const files = ['chess.js','game.js','readme.html']
 for(let n=1;n<=24;n++){
   files.push('sample'+n+'.html','sample'+n+'.webmanifest','icon'+n+'-192.png','icon'+n+'-512.png')

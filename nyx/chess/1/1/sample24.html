@@ -45,6 +45,8 @@ h2{font-size:18px;margin:0 0 12px}
 #score div,.labels{display:grid;grid-template-columns:22% 39% 39%;border-top:1px solid #ffffff10}
 .labels,small,#count{color:#abb6ca;font:13px/2.7 system-ui}
 @media(max-width:740px){body{padding:22px 4vw}section{grid-template-columns:1fr;gap:16px}article{height:360px}nav{gap:6px}button,summary{padding:11px 12px}header{margin-bottom:18px}}
+#games{width:100%;padding:8px 10px;margin-bottom:8px;background:#252c3b;color:var(--accent);border:1px solid #ffffff20;border-radius:10px;font:600 15px system-ui}
+#notice{color:#ffcb98;font-size:14px}
 #replay{display:flex;gap:8px;margin-bottom:12px}
 #replay button{flex:1;padding:9px 0;font-size:17px;color:var(--accent)}
 #score .active{color:#101522;background:var(--accent);border-radius:6px}
@@ -58,7 +60,10 @@ h2{font-size:18px;margin:0 0 12px}
 <details id="more"><summary aria-label="More">•••</summary><aside><button id="about">About</button><button id="clear">Clear</button></aside></details></nav></header>
 <section>
 <div id="board" aria-label="Chessboard"></div>
-<article><h2>Moves <span id="count"></span></h2>
+<article>
+<select id="games" aria-label="Game"></select>
+<div id="notice" role="alert"></div>
+<h2>Moves <span id="count"></span></h2>
 <div id="status" role="status"></div>
 <div id="replay" role="group" aria-label="Game replay">
 <button id="start" aria-label="Go to start" title="Go to start" disabled>⏮</button>
