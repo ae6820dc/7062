@@ -45,9 +45,21 @@ dialog button{display:inline-flex;padding:0 20px;margin-top:8px}
 dialog button.primary{background:#f5d399;color:#18213a}
 dialog button.primary:hover{background:#ffe5b9}
 @media(max-height:480px) and (max-width:510px){aside{bottom:90px}}
+
+#support{background:radial-gradient(ellipse at top,#382659,#11132c 75%);border-color:#b89ceb66;padding:26px 20px}
+#support h2{margin:8px 0 12px}
+#support p{line-height:1.55;margin:10px auto;max-width:28ch;color:#e4dcfa}
+#support strong{display:block;color:#ffdc98;font-size:19px;margin:18px auto 10px}
+#support .gem{color:#ffdc98;font-size:32px;text-shadow:0 0 22px #cf99ff}
+#support #store-note{font-size:13px;color:#ffdc98}
+#badge{font:18px system-ui;color:#ffdf92;text-shadow:0 0 10px #df9cff}
+.violet :is(nav,aside,#actions,#info,#results,#search,dialog){background-color:#201638f5;border-color:#c49cff66}
+.violet button.on,.violet button.primary{background:#d6b7ff;color:#211237}
+.violet h1,.violet h1 svg{color:#ebd9ff}
+@media(max-width:365px){.violet h1{font-size:18px}.violet #search input{width:72px}}
 </style>
 <canvas></canvas>
-<header><h1><svg viewBox="0 0 32 32"><path d="M16 1Q17 15 30 16Q17 17 16 31Q15 17 2 16Q15 15 16 1Z" fill="#ffda9244"/><circle cx="16" cy="16" r="10" stroke-dasharray="12 3.708"/><path d="M25 2v6m-3-3h6M5 24v4m-2-2h4"/></svg>Nyx Stars</h1>
+<header><h1><svg viewBox="0 0 32 32"><path d="M16 1Q17 15 30 16Q17 17 16 31Q15 17 2 16Q15 15 16 1Z" fill="#ffda9244"/><circle cx="16" cy="16" r="10" stroke-dasharray="12 3.708"/><path d="M25 2v6m-3-3h6M5 24v4m-2-2h4"/></svg>Nyx Stars<span id="badge" role="img" aria-label="Supporter" title="Supporter" hidden>✦</span></h1>
 <div id="search"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input type="search" placeholder="Search" aria-label="Search" autocomplete="off"><div id="results"></div></div></header>
 <div id="info" hidden><div></div><button aria-label="Close">✕</button></div>
 <nav></nav><aside></aside>
@@ -57,6 +69,15 @@ dialog button.primary:hover{background:#ffe5b9}
 <p id="count"></p>
 <p id="identity"></p>
 <form method="dialog"><button class="primary">Close</button></form>
+</dialog>
+<dialog id="support" aria-labelledby="support-title">
+<div class="gem" aria-hidden="true">✦</div>
+<h2 id="support-title">Support Nyx Stars</h2>
+<p id="offer">Unlock the exclusive Nyx midnight violet theme + supporter badge</p>
+<strong id="price">1.99 EUR</strong>
+<p id="store-note" role="status" hidden>Purchases will be available in the Store version.</p>
+<p id="thanks" hidden>✦ Supporter · Thank you for supporting Nyx Stars!</p>
+<form method="dialog"><button>Close</button><button type="button" class="primary" id="buy">Buy</button></form>
 </dialog>
 <dialog id="confirmClear" aria-labelledby="question">
 <h2 id="question">Clear drawing?</h2>
@@ -119856,6 +119877,24 @@ function action(label,run){
  return b
 }
 action('About',()=>$('#about').showModal())
+action('Support',()=>{
+ $('#store-note').hidden=true
+ $('#support').showModal()
+})
+$('#buy').onclick=()=>{$('#store-note').hidden=false}
+let supporter=false
+async function refreshSupporter(){
+ // The Store host must verify the active entitlement. Drawing files never grant it.
+ try{
+  supporter=!snapshot && (await window.nyxStore?.hasActiveLicense?.('nyx-stars-supporter'))===true
+ }catch{supporter=false}
+ document.body.classList.toggle('violet',supporter)
+ $('#badge').hidden=$('#thanks').hidden=!supporter
+ for(const id of ['#offer','#price','#buy'])$(id).hidden=supporter
+ $('#store-note').hidden=true
+ $('meta[name="theme-color"]').content=supporter?'#201638':'#070e23'
+ paint()
+}
 action('Save drawing',downloadDrawing)
 action('Load drawing',()=>picker.click())
 const menuClear=action('Clear drawing',clearDrawing)
@@ -119890,6 +119929,10 @@ function paint(){if(!pending){pending=true;requestAnimationFrame(render)}}
 function render(){
  pending=false
  c.drawImage(sky,0,0,w,h)
+ if(supporter){
+  c.fillStyle='#32105266'
+  c.fillRect(0,0,w,h)
+ }
  f=Math.min(w/.78,h/.70)*v.k
  let ca=cos(v.a),sa=sin(v.a),ct=cos(v.t),st=sin(v.t),limit=7.6+2.7*Math.log2(v.k),minDot=2/(1+(hypot(w,h)/4/f)**2)-1
  visible=[]
@@ -120008,5 +120051,9 @@ input.oninput=input.onfocus=()=>{
 input.onkeydown=e=>{if(e.key==='Enter')results.firstChild?.click();if(e.key==='Escape')input.blur()}
 input.onblur=()=>setTimeout(()=>{if(document.activeElement!==input)results.replaceChildren()},180)
 onresize=resize;onpagehide=save;resize();update()
+refreshSupporter()
+document.addEventListener('visibilitychange',()=>{
+ if(!document.hidden)refreshSupporter()
+})
 if(!snapshot&&location.protocol!=='file:'&&'serviceWorker'in navigator)navigator.serviceWorker.register('./sample6-sw.js',{scope:'./sample6.html'})
 </script></html>
