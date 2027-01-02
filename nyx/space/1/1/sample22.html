@@ -33,7 +33,7 @@ footer{bottom:calc(12px + env(safe-area-inset-bottom));font:11px monospace;color
 
 nav{z-index:2}
 #actions,dialog{background:#101b34;color:#f8ecd5;border:1px solid #afc8ff45;border-radius:20px;box-shadow:0 12px 40px #02041588}
-#actions{position:absolute;bottom:calc(100% + 10px);right:0;padding:6px;width:180px}
+#actions{max-height:calc(100vh - 118px);overflow-y:auto;position:absolute;bottom:calc(100% + 10px);right:0;padding:6px;width:180px}
 #actions button{width:100%;justify-content:flex-start;padding-left:16px}
 dialog{text-align:center;width:min(340px,94vw);padding:24px 12px}
 dialog::backdrop{background:#03081bb8}
@@ -61,6 +61,12 @@ dialog button.primary:hover{background:#ffe5b9}
 <h2 id="question">Clear drawing?</h2>
 <form method="dialog"><button value="cancel">Cancel</button><button class="primary" value="clear">Clear drawing</button></form>
 </dialog>
+<input id="drawing-file" type="file" accept=".html,.htm,text/html" hidden>
+<dialog id="invalid-file">
+<p>Unable to load this drawing. Choose a Nyx Stars HTML file.</p>
+<form method="dialog"><button class="primary">Close</button></form>
+</dialog>
+<script id="nyx-drawing" type="application/json"></script>
 <script>
 // HYG v4.1 – David Nash, Astronexus https://github.com/astronexus/HYG-Database
 // Selected fields, sorted by magnitude, Sun excluded. Adapted data CC BY-SA 4.0
@@ -119699,8 +119705,77 @@ const hip={},stars=raw.map((row,id)=>{
 raw.length=0
 const $=q=>document.querySelector(q),canvas=$('canvas'),c=canvas.getContext('2d'),key='f112691a133b4352',home={a:5.63*15*D,t:-2*D,k:1}
 let v={...home,lines:[],guide:true},start=null,selected=null,mode=0,w,h,f,visible=[],pending=false
-try{Object.assign(v,JSON.parse(localStorage.getItem(key)))}catch{}
-function save(){try{localStorage.setItem(key,JSON.stringify(v))}catch{}}
+const drawingTag=$('#nyx-drawing')
+const snapshot=drawingTag.textContent.trim()
+// Keep the original markup before creating controls so exports can be saved again.
+const appScript=document.currentScript
+const layout=document.body.cloneNode(false)
+for(const element of document.body.children){
+ if(element!==appScript && element!==drawingTag)layout.append(element.cloneNode(true))
+}
+const exportHead=document.head.cloneNode(true)
+exportHead.querySelectorAll('link').forEach(link=>link.remove())
+function readDrawing(json){
+ const {version,programId,view}=JSON.parse(json)
+ if(version!==1||typeof programId!=='string'||!/^[a-f0-9]{16}$/.test(programId))throw Error()
+ const {a,t,k,guide,lines}=view
+ if(![a,t,k].every(Number.isFinite)||Math.abs(t)>Math.PI/2||k<.24||k>160||
+    typeof guide!=='boolean'||!Array.isArray(lines)||!lines.every(pair=>
+     Array.isArray(pair)&&pair.length===2&&pair[0]!==pair[1]&&
+     pair.every(id=>Number.isInteger(id)&&id>=0&&id<stars.length)))throw Error()
+ return {a,t,k,guide,lines}
+}
+if(snapshot)v=readDrawing(snapshot)
+else try{Object.assign(v,JSON.parse(localStorage.getItem(key)))}catch{}
+function save(){
+ if(snapshot)return
+ try{localStorage.setItem(key,JSON.stringify(v))}catch{}
+}
+let lastDownload=0
+function downloadDrawing(){
+ const data=JSON.stringify({version:1,programId:key,view:v}).replaceAll('<','\\u003c')
+ const file=new Blob(['<!doctype html><html lang="en">',exportHead.outerHTML,
+  '<body>',layout.innerHTML,'<script id="nyx-drawing" type="application/json">',
+  data,'<\/script>',appScript.outerHTML,'</body></html>'],{type:'text/html;charset=utf-8'})
+ startDownload(file)
+}
+function startDownload(file){
+ const now=Date.now()
+ const seconds=Math.floor(now/1000)
+ const stampKey='nyx-stars-last-download'
+ let busy=lastDownload===seconds
+ try{
+  busy=busy||localStorage.getItem(stampKey)===String(seconds)
+  if(!busy)localStorage.setItem(stampKey,String(seconds))
+ }catch{}
+ if(busy){
+  setTimeout(()=>startDownload(file),1000-now%1000)
+  return
+ }
+ lastDownload=seconds
+ const link=document.createElement('a')
+ link.href=URL.createObjectURL(file)
+ link.download=seconds+'.html'
+ document.body.append(link)
+ link.click()
+ link.remove()
+ setTimeout(()=>URL.revokeObjectURL(link.href),60000)
+}
+const picker=$('#drawing-file')
+picker.onchange=async()=>{
+ const file=picker.files[0]
+ if(!file)return
+ picker.value=''
+ try{
+  const html=await file.text()
+  const match=html.match(/<script id="nyx-drawing" type="application\/json">([^<]+)<\/script>/)
+  if(!match)throw Error()
+  v=readDrawing(match[1])
+  setMode(0)
+ }catch{
+  $('#invalid-file').showModal()
+ }
+}
 function button(parent,label,path,action,caption=false){
  let b=document.createElement('button')
  b.title=label;b.setAttribute('aria-label',label)
@@ -119711,9 +119786,16 @@ function setMode(m){mode=m;start=null;selected=null;update()}
 const browse=button('nav','Browse','M9 12V5a1.5 1.5 0 0 1 3 0v6-8a1.5 1.5 0 0 1 3 0v8-6a1.5 1.5 0 0 1 3 0v7-4a1.5 1.5 0 0 1 3 0v7a7 7 0 0 1-7 7q-4 0-7-4l-4-6q1-3 4 0l2 2Z',()=>setMode(0),true),
 draw=button('nav','Draw','M3 21l1-5L17 3q1-1 2 0l2 2q1 1 0 2L8 20zM14 6l4 4',()=>setMode(1),true)
 $('nav').append(document.createElement('i'))
-const undo=button('nav','Undo','M9 5l-6 6 6 6M4 11h11q6 0 6 7',()=>{let l=v.lines.pop();start=mode===1?l[0]:null;selected=null;update()}),
+function removeLastLine(){
+ const line=v.lines.pop()
+ if(!line)return
+ start=mode===1?line[0]:null
+ selected=null
+ update()
+}
+const undo=button('nav','Undo','M9 5l-6 6 6 6M4 11h11q6 0 6 7',removeLastLine),
 erase=button('nav','Eraser','M3 14 14 3l7 7-11 11H8zM8 9l7 7M10 21h12',()=>setMode(mode===2?0:2)),
-clearAll=button('nav','Clear drawing','M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7',clearDrawing)
+trash=button('nav','Delete last line','M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7',removeLastLine)
 button('aside','Zoom in','M5 12h14M12 5v14',()=>zoom(1.5))
 button('aside','Zoom out','M5 12h14',()=>zoom(1/1.5))
 $('aside').append(document.createElement('i'))
@@ -119750,6 +119832,8 @@ function action(label,run){
  return b
 }
 action('About',()=>$('#about').showModal())
+action('Save drawing',downloadDrawing)
+action('Load drawing',()=>picker.click())
 const menuClear=action('Clear drawing',clearDrawing)
 action('Reset view',resetView)
 document.addEventListener('pointerdown',e=>{
@@ -119760,7 +119844,7 @@ document.addEventListener('keydown',e=>{
 })
 function update(){
  ;[browse,draw,erase,guide].forEach((b,i)=>{let on=i===3?v.guide:mode===i;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)})
- menuClear.disabled=undo.disabled=clearAll.disabled=!v.lines.length
+ menuClear.disabled=undo.disabled=trash.disabled=!v.lines.length
  $('#info').hidden=selected===null
  if(selected!==null){let s=stars[selected];$('#info div').textContent=s.name+' · '+(s.a/D/15).toFixed(4)+' h · '+(s.t/D).toFixed(3)+'° · '+s.m+' mag'}
  save();paint()
@@ -119900,5 +119984,5 @@ input.oninput=input.onfocus=()=>{
 input.onkeydown=e=>{if(e.key==='Enter')results.firstChild?.click();if(e.key==='Escape')input.blur()}
 input.onblur=()=>setTimeout(()=>{if(document.activeElement!==input)results.replaceChildren()},180)
 onresize=resize;onpagehide=save;resize();update()
-if(location.protocol!=='file:'&&'serviceWorker'in navigator)navigator.serviceWorker.register('./sample22-sw.js',{scope:'./sample22.html'})
+if(!snapshot&&location.protocol!=='file:'&&'serviceWorker'in navigator)navigator.serviceWorker.register('./sample22-sw.js',{scope:'./sample22.html'})
 </script></html>
